@@ -2882,3 +2882,18 @@ html.dark .entry-hints{background:#2d2815}
 html.dark .entry-form h2{color:var(--text)}
 html.dark .entry-photo-empty{background:#173e30;color:#b6ebce}
 @media(max-width:860px){.entry-layout{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact, independently expandable optional details in the team-entry form. */
+.entry-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+.entry-detail{min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--card);overflow:hidden}
+.entry-detail summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;cursor:pointer;list-style:none;font-weight:750;color:var(--text)}
+.entry-detail summary::-webkit-details-marker{display:none}
+.entry-detail summary::marker{content:""}
+.entry-detail-action{display:flex;align-items:center;gap:4px;color:var(--muted);font-weight:500;font-size:.76rem;white-space:nowrap}
+.entry-detail .entry-less,.entry-detail[open] .entry-more{display:none}
+.entry-detail[open] .entry-less{display:inline}
+.entry-detail[open] .entry-detail-action svg{transform:rotate(180deg)}
+.entry-detail[open] summary{border-bottom:1px solid var(--line)}
+.entry-detail textarea{display:block;width:calc(100% - 20px);margin:10px!important;min-height:92px;resize:vertical}
+.entry-preview p:empty{display:none}
+@media(max-width:540px){.entry-detail-grid{grid-template-columns:minmax(0,1fr)}}

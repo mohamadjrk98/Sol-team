@@ -59,11 +59,21 @@ test('legacy visibility is not an accepted input and edits retire the exemption'
   const validator = readFileSync('lib/volunteer-entry.ts', 'utf8');
   assert.ok(!validator.includes('legacy_public'));
   const entry = readFileSync('app/api/team-entry/volunteers/route.ts', 'utf8');
-  assert.ok(entry.includes('legacy_public: false'));
+  assert.ok(entry.includes('legacy_public: Boolean(current.legacy_public'));
   const admin = readFileSync('app/api/admin/volunteers/route.ts', 'utf8');
   assert.ok(admin.includes('legacy_public:false'));
   const mig = readFileSync('supabase/migrations/001_volunteer_privacy.sql', 'utf8');
   assert.ok(mig.includes('guard_legacy_volunteer_visibility'));
   const lockdown = readFileSync('supabase/migrations/003_volunteer_privacy_lockdown.sql', 'utf8');
   assert.ok(lockdown.includes('revoke all on table public.volunteers from anon, authenticated, public'));
+});
+
+test('simplified form hides administrative fields and uses collapsed optional details', () => {
+  const ui = readFileSync('components/TeamEntry.tsx', 'utf8');
+  for (const k of ['role','position_rank','volunteer_status','specialization','exit_reason','consent_confirmed','is_published','slug'])
+    assert.ok(!ui.includes("text('"+k+"')") && !ui.includes('name="'+k+'"'), k);
+  assert.ok(ui.includes('<details') && ui.includes('عرض المزيد') && ui.includes('حفظ ونشر'));
+  const mig = readFileSync('supabase/migrations/004_team_entry_direct_publication.sql','utf8');
+  assert.ok(mig.includes('entry_published_at is not null and is_published and not links_public'));
+  assert.ok(!/grant select/i.test(mig),'direct publication does not loosen public grants');
 });

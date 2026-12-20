@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 process.env.ENTRY_PASSWORD = 'correct-horse-battery';
 process.env.ENTRY_SESSION_SECRET = 'x'.repeat(32);
 const auth = await import('../lib/entry-auth.ts');
-const { validateEntry, placementHints, slugify, splitList, LEVELS } = await import('../lib/volunteer-entry.ts');
+const { validateEntry, newEntryPayload, editEntryPayload, placementHints, slugify, splitList, LEVELS } = await import('../lib/volunteer-entry.ts');
 
 const good = { full_name: 'سارة أحمد', hierarchy_level: 'coordinator', team_name: 'الفريق الإعلامي', role: 'منسقة المحتوى', joined_date: '2025-01-25', age: '٢٤', skills: 'تصوير\nكتابة، تصميم', is_featured: true };
 
@@ -45,34 +45,70 @@ test('entry: valid member -> department derived from level, year from date, list
   assert.equal(r.data.joined_year, 2025);
   assert.equal(r.data.age, 24);
   assert.deepEqual(r.data.skills, ['تصوير', 'كتابة', 'تصميم']);
-  assert.equal(r.data.position_rank, LEVELS.coordinator.defaultRank);
-  assert.equal(r.data.is_published, false, 'private by default');
-  assert.ok(r.data.slug.length > 0);
+  const payload = newEntryPayload(r.data, 'test-member', '2026-12-20T12:00:00Z');
+  assert.equal(payload.position_rank, LEVELS.coordinator.defaultRank);
+  assert.equal(payload.role, 'منسق');
+  assert.equal(payload.volunteer_status, 'active');
+  assert.equal(payload.is_published, true);
+  assert.equal(payload.card_enabled, true);
+  assert.equal(payload.show_age, false);
+  assert.equal(payload.slug, 'test-member');
 });
 test('entry: rejects bad input with the offending field', () => {
   const f = (o) => validateEntry({ ...good, ...o }).field;
   assert.equal(f({ full_name: 'ا' }), 'full_name');
   assert.equal(f({ hierarchy_level: 'king' }), 'hierarchy_level');
-  assert.equal(f({ volunteer_status: 'x' }), 'volunteer_status');
   assert.equal(f({ team_name: 'فريق وهمي' }), 'team_name');
   assert.equal(f({ age: '5' }), 'age');
   assert.equal(f({ joined_date: '2025-13-40' }), 'joined_date');
-  assert.equal(f({ position_rank: '0' }), 'position_rank');
   assert.equal(f({ avatar_url: 'javascript:alert(1)' }), 'avatar_url');
   assert.equal(f({ bio: 'x'.repeat(1501) }), 'bio');
   assert.equal(f({ skills: Array(31).fill('م').join('\n') }), 'skills');
 });
-test('entry: publishing/photo/card require documented consent', () => {
-  for (const flag of ['is_published', 'photo_public', 'card_enabled'])
-    assert.equal(validateEntry({ ...good, [flag]: true }).field, 'consent_confirmed', flag);
-  const ok = validateEntry({ ...good, is_published: true, consent_confirmed: true, consent_note: 'شفهياً أمام الإدارة 1/2' });
-  assert.equal(ok.ok, true);
-  assert.ok(ok.data.consent_recorded_at);
-  assert.equal(validateEntry({ ...good, show_age: true, show_location: true }).ok, true, 'age/location flags alone expose nothing');
+test('entry: direct publication is server-derived, with no fabricated consent', () => {
+  const v = validateEntry({...good, avatar_url: 'https://example.test/a.jpg', location: 'City',
+    slug: 'forbidden', role: 'inject', position_rank: 1, volunteer_status: 'dismissed', consent_confirmed: true,
+    consent_recorded_at: 'invented', entry_published_at: 'invented', is_published: false, show_age: true,
+    links_public: true, exit_reason: 'secret', specialization: 'not editable'});
+  assert.equal(v.ok, true);
+  const p = newEntryPayload(v.data, 'generated-link', '2026-12-20T12:00:00Z');
+  assert.equal(p.photo_public, true);
+  assert.equal(p.show_location, true);
+  assert.equal(p.card_enabled, true);
+  assert.equal(p.is_published, true);
+  assert.equal(p.show_age, false);
+  assert.equal(p.entry_published_at, '2026-12-20T12:00:00Z');
+  assert.equal(p.slug, 'generated-link');
+  assert.equal(p.role, 'منسق');
+  assert.equal(p.volunteer_status, 'active');
+  assert.equal(p.position_rank, 10);
+  for (const k of ['consent_recorded_at','consent_note','legacy_public','links_public','social_links','exit_reason','specialization','id','created_at'])
+    assert.ok(!Object.hasOwn(p,k), k);
 });
-test('entry: social_links/status-unrelated columns are never produced (edits cannot wipe them)', () => {
-  const keys = Object.keys(validateEntry(good).data);
-  for (const k of ['social_links', 'id', 'created_at', 'links_public']) assert.ok(!keys.includes(k), k);
+test('entry: existing member keeps administrative and private fields', () => {
+  const current = { hierarchy_level:'coordinator', role:'منسقة الإعلام', position_rank:47,
+    volunteer_status:'active', is_published:true, card_enabled:true, photo_public:false,
+    show_location:false, avatar_url:'https://example.test/a.jpg', location:'City' };
+  const data = validateEntry({...good, avatar_url:current.avatar_url, location:current.location}).data;
+  const p = editEntryPayload(data,current,'2026-12-20T12:00:00Z');
+  assert.equal(p.is_published,true);
+  assert.equal(p.role,current.role);
+  assert.equal(p.position_rank,current.position_rank);
+  assert.equal(p.photo_public,false);
+  assert.equal(p.show_location,false);
+  for (const k of ['slug','volunteer_status','specialization','is_featured','exit_reason','show_age','social_links','consent_recorded_at'])
+    assert.ok(!Object.hasOwn(p,k), k);
+  const changed = editEntryPayload({...data,hierarchy_level:'board'},current,'2026-12-20T12:00:00Z');
+  assert.equal(changed.role,'إدارة');
+  assert.equal(changed.position_rank,1);
+});
+test('entry: a dismissed member is not restored or republished', () => {
+  const data = validateEntry(good).data;
+  const p = editEntryPayload(data,{hierarchy_level:'coordinator',role:'منسق',position_rank:10,volunteer_status:'dismissed',
+    is_published:false,card_enabled:false,photo_public:false,show_location:false,avatar_url:null,location:null},'2026-12-20T12:00:00Z');
+  assert.equal(p.is_published,false);
+  assert.equal(p.card_enabled,false);
+  assert.equal(p.entry_published_at,null);
 });
 test('slugify / splitList', () => {
   assert.equal(slugify('  Sara  Ahmad! '), 'sara-ahmad');
@@ -89,16 +125,15 @@ test('placement hints explain where the member appears', () => {
 test('entry: blank role has schema-compatible fallback and invalid calendar dates are rejected', () => {
   const r = validateEntry({ ...good, role: '', position_rank: '١٢' });
   assert.equal(r.ok, true);
-  assert.equal(r.data.role, 'منسق');
-  assert.equal(r.data.position_rank, 12);
+  const p = newEntryPayload(r.data,'test-member','2026-12-20T12:00:00Z');
+  assert.equal(p.role, 'منسق');
+  assert.equal(p.position_rank, 10);
   for (const d of ['2025-02-30', '2025-04-31', '0000-01-01'])
     assert.equal(validateEntry({ ...good, joined_date: d }).field, 'joined_date');
 });
-test('entry: rejects inherited enum keys, external protocol-relative images, invalid consent dates', () => {
+test('entry: rejects inherited enum keys and external protocol-relative images', () => {
   assert.equal(validateEntry({ ...good, hierarchy_level: 'constructor' }).field, 'hierarchy_level');
-  assert.equal(validateEntry({ ...good, volunteer_status: 'toString' }).field, 'volunteer_status');
   assert.equal(validateEntry({ ...good, avatar_url: '//example.test/a.jpg' }).field, 'avatar_url');
-  assert.equal(validateEntry({ ...good, consent_confirmed: true, consent_recorded_at: '2026-99-99T00:00:00Z' }).field, 'consent_confirmed');
 });
 test('entry: malformed cookies and suffix tokens fail closed', () => {
   assert.equal(auth.isEntryRequest(new Request('http://x', { headers: { cookie: auth.ENTRY_COOKIE + '=%E0%A4%A' } })), false);

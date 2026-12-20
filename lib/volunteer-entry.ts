@@ -36,29 +36,20 @@ const URL_OK = /^(https:\/\/[^\s]+|\/(?!\/)[^\s]*)$/;
 export function validateEntry(body: unknown): EntryResult {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
   const fail = (field: string, error: string): EntryResult => ({ ok: false, field, error });
-  const flag = (v: unknown) => v === true || v === 'true';
   const text = (k: string, max: number) => cleanText(b[k]).slice(0, max + 1);
 
   const full_name = text('full_name', 100);
   if (full_name.length < 2 || full_name.length > 100) return fail('full_name', 'يرجى إدخال الاسم الكامل (حرفان على الأقل).');
 
-  const slug = slugify(b.slug || full_name);
-  if (!slug) return fail('slug', 'معرّف الصفحة (slug) مطلوب ويجب أن يحتوي حروفاً أو أرقاماً.');
-
   const level = String(b.hierarchy_level || 'volunteer') as Level;
   if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) return fail('hierarchy_level', 'المستوى التنظيمي غير صحيح.');
-  const status = String(b.volunteer_status || 'active');
-  if (!Object.prototype.hasOwnProperty.call(STATUSES, status)) return fail('volunteer_status', 'الحالة غير صحيحة.');
 
-  const role = text('role', 100);
-  if (role.length > 100) return fail('role', 'المنصب طويل جداً.');
   const teams = [...new Set(splitList(b.team_names ?? b.team_name))];
   if (teams.some(t=>!(TEAMS as readonly string[]).includes(t))) return fail('team_name', 'الفريق غير معروف.');
   const team_name = teams[0] || '';
   if (team_name && !(TEAMS as readonly string[]).includes(team_name)) return fail('team_name', 'الفريق غير معروف.');
-  const specialization = text('specialization', 100);
   const location = text('location', 100);
-  if (specialization.length > 100 || location.length > 100) return fail('specialization', 'أحد الحقول طويل جداً.');
+  if (location.length > 100) return fail('location', 'الموقع طويل جداً.');
 
   const age = parseAge(b.age);
   if (!age.ok) return fail('age', 'العمر يجب أن يكون رقماً صحيحاً بين 12 و80 (أو اتركه فارغاً).');
@@ -76,10 +67,6 @@ export function validateEntry(body: unknown): EntryResult {
     joined_year = y;
   }
 
-  const rankRaw = normalizeDigits(cleanText(b.position_rank));
-  const rank = rankRaw === '' ? LEVELS[level].defaultRank : Number(rankRaw);
-  if (!Number.isInteger(rank) || rank < 1 || rank > 9999) return fail('position_rank', 'ترتيب الظهور رقم صحيح بين 1 و9999.');
-
   const avatar_url = cleanText(b.avatar_url);
   if (avatar_url && (!URL_OK.test(avatar_url) || avatar_url.length > 500)) return fail('avatar_url', 'رابط الصورة غير صحيح.');
 
@@ -95,34 +82,52 @@ export function validateEntry(body: unknown): EntryResult {
     lists[k] = items;
   }
 
-  const exit_reason = String(b.exit_reason ?? '').trim();
-  if (exit_reason.length > 1000) return fail('exit_reason', 'الملاحظات الداخلية طويلة جداً.');
-  const consent_note = cleanText(b.consent_note).slice(0, 300);
-
-  const visibility = {
-    is_published: flag(b.is_published), photo_public: flag(b.photo_public), show_age: flag(b.show_age),
-    show_location: flag(b.show_location), card_enabled: flag(b.card_enabled)
-  };
-  const consentOk = flag(b.consent_confirmed);
-  const priorConsent = cleanText(b.consent_recorded_at);
-  if (consentOk && priorConsent && (!/^\d{4}-\d{2}-\d{2}T/.test(priorConsent) || !Number.isFinite(Date.parse(priorConsent)) || Date.parse(priorConsent) > Date.now()))
-    return fail('consent_confirmed', 'تاريخ توثيق الموافقة غير صالح.');
-  const consentAt = consentOk ? (priorConsent || new Date().toISOString()) : null;
-  if ((visibility.is_published || visibility.photo_public || visibility.card_enabled) && !consentAt)
-    return fail('consent_confirmed', 'لا يمكن النشر أو إظهار الصورة أو تفعيل البطاقة قبل تأكيد توثيق موافقة المتطوع.');
-
   return {
     ok: true,
     data: {
-      slug, full_name, role: role || LEVELS[level].label, hierarchy_level: level,
-      department: LEVELS[level].department, // placement is derived from the level, never typed by hand
-      team_name: team_name || null, team_names: teams, position_rank: rank, specialization: specialization || null,
+      full_name, hierarchy_level: level, department: LEVELS[level].department,
+      team_name: team_name || null, team_names: teams,
       joined_year, joined_date, location: location || null, age: age.value,
       avatar_url: avatar_url || null, bio: bio || null, motivation: motivation || null,
-      ...lists, volunteer_status: status, exit_reason: exit_reason || null,
-      is_featured: flag(b.is_featured), ...visibility,
-      consent_recorded_at: consentAt, consent_note: consent_note || null
+      ...lists
     }
+  };
+}
+
+/** Only server-derived defaults are used for hidden fields and publication. */
+export function newEntryPayload(data: Record<string, unknown>, slug: string, now: string) {
+  const level = LEVELS[data.hierarchy_level as Level];
+  return {
+    ...data, slug, role: level.label, position_rank: level.defaultRank,
+    volunteer_status: 'active', is_featured: false,
+    is_published: true, card_enabled: true, photo_public: Boolean(data.avatar_url),
+    show_age: false, show_location: Boolean(data.location),
+    entry_published_at: now
+  };
+}
+
+type ExistingEntry = {
+  hierarchy_level: string; role: string; position_rank: number; volunteer_status: string;
+  is_published: boolean; card_enabled: boolean; photo_public: boolean;
+  show_location: boolean; avatar_url: string | null; location: string | null;
+};
+
+/** Never erase fields hidden from the simplified form or revive a dismissed member.
+ *  Preserve the visibility of an unchanged photo/location that was explicitly hidden.
+ */
+export function editEntryPayload(data: Record<string, unknown>, current: ExistingEntry, now: string) {
+  const level = LEVELS[data.hierarchy_level as Level];
+  const levelChanged = data.hierarchy_level !== current.hierarchy_level;
+  const publish = current.volunteer_status !== 'dismissed';
+  return {
+    ...data,
+    role: levelChanged ? level.label : current.role,
+    position_rank: levelChanged ? level.defaultRank : current.position_rank,
+    is_published: publish,
+    card_enabled: publish,
+    photo_public: publish && Boolean(data.avatar_url) && (data.avatar_url !== current.avatar_url || current.photo_public),
+    show_location: Boolean(data.location) && (data.location !== current.location || current.show_location),
+    entry_published_at: publish ? now : null
   };
 }
 
