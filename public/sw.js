@@ -1,4 +1,5 @@
-const CACHE_NAME = 'sol-team-public-v2';
+// v3: bump this whenever visibility/consent rules change so old cached pages are purged on activate.
+const CACHE_NAME = 'sol-team-public-v3';
 const CORE_ASSETS = ['/', '/volunteers', '/impact', '/transparency', '/manifest.json', '/logo.png', '/team-banner.jpg'];
 
 self.addEventListener('install', (event) => {
@@ -23,6 +24,10 @@ function canCache(request) {
   if (url.origin !== self.location.origin) return false;
   if (url.pathname.startsWith('/api/')) return false;
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return false;
+  // Individual member pages and cards contain personal data; never keep copies offline.
+  if (url.pathname.startsWith('/volunteers/')) return false;
+  if (url.pathname === '/join') return false;
+  if (url.pathname === '/team-entry' || url.pathname.startsWith('/team-entry/')) return false;
   return true;
 }
 

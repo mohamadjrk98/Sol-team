@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { Send, Star, Trophy } from 'lucide-react';
-import type { Volunteer } from '@/lib/types';
+import type { VoteCandidate } from '@/lib/types';
 
 type VoteResult = { volunteer_slug:string; votes:number };
-export default function StarVoteClient({ volunteers }: { volunteers: Volunteer[] }) {
+export default function StarVoteClient({ volunteers }: { volunteers: VoteCandidate[] }) {
   const [selected, setSelected] = useState(volunteers[0]?.slug || '');
   const [voterName, setVoterName] = useState('');
   const [message, setMessage] = useState('');

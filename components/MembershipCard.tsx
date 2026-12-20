@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Image from 'next/image';
 import { useState } from 'react';
 import { Download, Loader2, Printer, RefreshCw } from 'lucide-react';
-import { Volunteer } from '@/lib/types';
+import { MemberCardData } from '@/lib/types';
 
 const statusLabels: Record<string, string> = {
   active: 'نشط',
@@ -29,7 +29,7 @@ function safeFileName(value: string) {
     .slice(0, 80);
 }
 
-export default function MembershipCard({ volunteer, url }: { volunteer: Volunteer; url: string }) {
+export default function MembershipCard({ volunteer, url }: { volunteer: MemberCardData; url: string }) {
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState('');
   const [flipped, setFlipped] = useState(false);

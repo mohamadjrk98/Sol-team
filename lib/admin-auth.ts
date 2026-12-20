@@ -8,7 +8,12 @@ function adminPassword() {
 }
 
 function signingSecret() {
-  return process.env.ADMIN_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || `${adminPassword()}::sol-team-admin-session-v2`;
+  return process.env.ADMIN_SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+}
+
+export function adminConfigured() {
+  return adminPassword().length >= 8 && adminPassword() !== 'choose-a-long-admin-password'
+    && signingSecret().length >= 16 && signingSecret() !== 'replace-with-a-long-random-secret';
 }
 
 function sign(value: string) {
@@ -22,8 +27,7 @@ function safeEqual(a: string, b: string) {
 }
 
 export function verifyAdminPassword(password: string) {
-  const configured = adminPassword();
-  return configured.length > 0 && safeEqual(password, configured);
+  return adminConfigured() && safeEqual(password, adminPassword());
 }
 
 export function createAdminSessionToken() {
@@ -33,7 +37,7 @@ export function createAdminSessionToken() {
 }
 
 export function verifyAdminSessionToken(token?: string | null) {
-  if (!token) return false;
+  if (!adminConfigured() || !token) return false;
   const [expiresRaw, signature] = token.split('.');
   if (!expiresRaw || !signature) return false;
   const expires = Number(expiresRaw);
@@ -44,7 +48,7 @@ export function verifyAdminSessionToken(token?: string | null) {
 export function getAdminTokenFromRequest(req: Request) {
   const cookie = req.headers.get('cookie') || '';
   const match = cookie.match(new RegExp(`(?:^|;\\s*)${ADMIN_COOKIE}=([^;]+)`));
-  return match ? decodeURIComponent(match[1]) : null;
+  try { return match ? decodeURIComponent(match[1]) : null; } catch { return null; }
 }
 
 export function isAdminRequest(req: Request) {

@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from 'react';
 import VolunteerCard from './VolunteerCard';
-import { Volunteer } from '@/lib/types';
+import { PublicVolunteer } from '@/lib/types';
 
 const statusLabels: Record<string, string> = { active: 'نشط', vacation: 'إجازة', paused: 'معلّق', left: 'غادر', dismissed: 'تم فصله' };
 const hierarchyLabels: Record<string, string> = { board: 'إدارة', coordinator: 'منسق', volunteer: 'متطوع' };
 
-export default function VolunteerSearch({ volunteers }: { volunteers: Volunteer[] }) {
+export default function VolunteerSearch({ volunteers }: { volunteers: PublicVolunteer[] }) {
   const [q, setQ] = useState('');
   const [team, setTeam] = useState('all');
   const [status, setStatus] = useState('all');

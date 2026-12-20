@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { ArrowLeft, CalendarDays, ShieldCheck } from 'lucide-react';
 import Avatar from './Avatar';
-import { Volunteer } from '@/lib/types';
+import { PublicVolunteer } from '@/lib/types';
 
 const statusLabels: Record<string, string> = { active: 'نشط', left: 'غادر', dismissed: 'تم فصله', vacation: 'إجازة', paused: 'معلّق' };
 const statusClass: Record<string, string> = { active: 'green', left: 'gray', dismissed: 'red', vacation: 'yellow', paused: 'orange' };
 
-export default function VolunteerCard({ volunteer }: { volunteer: Volunteer }) {
+export default function VolunteerCard({ volunteer }: { volunteer: PublicVolunteer }) {
   const status = volunteer.volunteer_status || 'active';
   return <article className="card vol-card luxury-vol-card sol-premium-vol-card">
     <div className="card-shine" /><div className="sol-premium-cover"><strong>SOL <span>TEAM</span></strong><small>VOLUNTEER PROFILE</small></div>

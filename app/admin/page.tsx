@@ -41,12 +41,15 @@ type VolunteerRow = {
   volunteer_status?: string;
   exit_reason?: string;
   is_featured: boolean;
+  is_published?: boolean; photo_public?: boolean; links_public?: boolean; show_age?: boolean; show_location?: boolean; card_enabled?: boolean;
+  consent_recorded_at?: string | null; consent_note?: string | null;
 };
 
 const emptyVolunteer: VolunteerRow = {
   slug: '', full_name: '', role: '', hierarchy_level: 'volunteer', department: 'المتطوعون', team_name: '', team_names: [], position_rank: 30,
   specialization: '', joined_year: new Date().getFullYear(), joined_date: '', location: 'مصياف - سوريا', age: null, avatar_url: '', bio: '', motivation: '',
-  skills: [], achievements: [], works: [], certificates: [], volunteer_status: 'active', exit_reason: '', is_featured: false
+  skills: [], achievements: [], works: [], certificates: [], volunteer_status: 'active', exit_reason: '', is_featured: false,
+  is_published: false, photo_public: false, links_public: false, show_age: false, show_location: false, card_enabled: false, consent_recorded_at: null, consent_note: ''
 };
 
 const statusLabels: Record<string, string> = { active: 'نشط', left: 'غادر', dismissed: 'تم فصله', vacation: 'إجازة', paused: 'معلّق' };
@@ -283,13 +286,22 @@ export default function AdminPage() {
       certificates: cleanTextArr(form.get('certificates')),
       volunteer_status: String(form.get('volunteer_status') || 'active'),
       exit_reason: String(form.get('exit_reason') || ''),
-      is_featured: form.get('is_featured') === 'true'
+      is_featured: form.get('is_featured') === 'true',
+      is_published: form.get('is_published') === 'true',
+      photo_public: form.get('photo_public') === 'true',
+      links_public: form.get('links_public') === 'true',
+      show_age: form.get('show_age') === 'true',
+      show_location: form.get('show_location') === 'true',
+      card_enabled: form.get('card_enabled') === 'true',
+      consent_confirmed: form.get('consent_confirmed') === 'true',
+      consent_recorded_at: selected.consent_recorded_at || '',
+      consent_note: String(form.get('consent_note') || '')
     };
     const method = volunteers.some(v => v.slug === selected.slug) ? 'PUT' : 'POST';
     const res = await fetch('/api/admin/volunteers', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     const json = await res.json(); setLoading(false);
     if (!res.ok) return setError(json.error || 'حدث خطأ أثناء الحفظ.');
-    setStatus('تم حفظ البيانات بنجاح.');
+    setStatus('تم حفظ البيانات بنجاح.' + (json.warnings?.length ? ' ' + json.warnings.join(' ') : ''));
     setSelected(emptyVolunteer);
     await loadVolunteers();
   }
@@ -445,6 +457,18 @@ export default function AdminPage() {
           </details>
           <label className="label wide">ملاحظات الحالة أو سبب المغادرة<textarea className="textarea" name="exit_reason" value={selected.exit_reason || ''} onChange={e => setSelected({...selected, exit_reason:e.target.value})}/></label>
         </div>
+        <fieldset className="card consent-box" style={{marginBottom:16}}>
+          <legend>الخصوصية والموافقة (الافتراضي: غير منشور)</legend>
+          <label className="featured-check"><input type="checkbox" name="consent_confirmed" value="true" checked={Boolean(selected.consent_recorded_at)} onChange={e => setSelected({...selected, consent_recorded_at: e.target.checked ? (selected.consent_recorded_at || new Date().toISOString()) : null})}/> تم توثيق موافقة المتطوع على النشر{selected.consent_recorded_at ? ` (${selected.consent_recorded_at.slice(0,10)})` : ''}</label>
+          <label className="label">كيف ومتى وُثّقت الموافقة (داخلي)<input className="input" name="consent_note" value={selected.consent_note || ''} onChange={e => setSelected({...selected, consent_note:e.target.value})}/></label>
+          <label className="featured-check"><input type="checkbox" name="is_published" value="true" checked={Boolean(selected.is_published)} onChange={e => setSelected({...selected, is_published:e.target.checked})}/> نشر صفحة المتطوع</label>
+          <label className="featured-check"><input type="checkbox" name="photo_public" value="true" checked={Boolean(selected.photo_public)} onChange={e => setSelected({...selected, photo_public:e.target.checked})}/> إظهار الصورة</label>
+          <label className="featured-check"><input type="checkbox" name="links_public" value="true" checked={Boolean(selected.links_public)} onChange={e => setSelected({...selected, links_public:e.target.checked})}/> إظهار الروابط الاجتماعية</label>
+          <label className="featured-check"><input type="checkbox" name="show_age" value="true" checked={Boolean(selected.show_age)} onChange={e => setSelected({...selected, show_age:e.target.checked})}/> إظهار العمر</label>
+          <label className="featured-check"><input type="checkbox" name="show_location" value="true" checked={Boolean(selected.show_location)} onChange={e => setSelected({...selected, show_location:e.target.checked})}/> إظهار الموقع</label>
+          <label className="featured-check"><input type="checkbox" name="card_enabled" value="true" checked={Boolean(selected.card_enabled)} onChange={e => setSelected({...selected, card_enabled:e.target.checked})}/> تفعيل بطاقة العضوية (مستقل عن نشر الصفحة)</label>
+          <p className="muted">«ملاحظات الحالة أو سبب المغادرة» أعلاه داخلية فقط ولا تظهر للزوار.</p>
+        </fieldset>
         <label className="featured-check"><input type="checkbox" name="is_featured" value="true" checked={selected.is_featured || false} onChange={e => setSelected({...selected, is_featured:e.target.checked})}/> إظهار كبطاقة بارزة</label>
         <button className="btn" type="submit" disabled={loading}>{loading ? 'جاري الحفظ...' : 'حفظ البيانات'}</button>
 

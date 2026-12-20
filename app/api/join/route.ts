@@ -1,16 +1,34 @@
 import { NextResponse } from 'next/server';
-import { supabase, supabaseAdmin } from '@/lib/supabase';
+import { supabaseAdmin } from '@/lib/supabase';
+import { validateJoin } from '@/lib/validation';
+import { JOIN_GENERIC_OK, saveApplication } from '@/lib/join';
+import { clientIp, rateLimit } from '@/lib/rate-limit';
 
-export async function POST(req:Request){
- const body=await req.json().catch(()=>({}));
- const email=String(body.email||'').trim().toLowerCase();const full_name=String(body.full_name||'').trim();const phone=String(body.phone||'').trim();const ageRaw=Number(body.age||0);const age=Number.isFinite(ageRaw)&&ageRaw>0?ageRaw:null;const city=String(body.city||'').trim();const specialization=String(body.specialization||'').trim();const preferred_team=String(body.preferred_team||'').trim();const motivation=String(body.motivation||'').trim();const availability=String(body.availability||'').trim();const experience=String(body.experience||'').trim();
- if(full_name.length<3)return NextResponse.json({error:'يرجى إدخال الاسم الكامل بشكل صحيح.'},{status:400});
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return NextResponse.json({error:'يرجى إدخال بريد إلكتروني صحيح.'},{status:400});
- if(phone.length<7)return NextResponse.json({error:'يرجى إدخال رقم هاتف صحيح للتواصل.'},{status:400});
- if(age!==null&&(age<12||age>80))return NextResponse.json({error:'يرجى التحقق من العمر المدخل.'},{status:400});
- if(motivation.length<15)return NextResponse.json({error:'اكتب سبب التطوع بشكل أوضح (15 حرفاً على الأقل).'},{status:400});
- const payload={email,full_name,phone,age,city,specialization,preferred_team,motivation,availability,experience,status:'new'};
- if(supabaseAdmin){const{error}=await supabaseAdmin.from('join_applications').upsert(payload,{onConflict:'email'});if(error)return NextResponse.json({error:'تعذر حفظ الطلب حالياً. حاول مرة أخرى لاحقاً.'},{status:500});return NextResponse.json({ok:true})}
- if(supabase){const{error}=await supabase.from('join_applications').insert(payload);if(error){if(error.code==='23505')return NextResponse.json({error:'يوجد طلب سابق مرتبط بهذا البريد. سيتم التواصل معك عند مراجعته.'},{status:409});return NextResponse.json({error:'تعذر حفظ الطلب حالياً.'},{status:500})}return NextResponse.json({ok:true})}
- return NextResponse.json({error:'نظام استقبال الطلبات غير متصل بقاعدة البيانات حالياً. تواصل مع الإدارة.'},{status:503});
+const MAX_BODY_BYTES = 20_000;
+
+export async function POST(req: Request) {
+  const ip = clientIp(req);
+  if (!rateLimit(`join:ip:${ip}`, 5, 10 * 60_000))
+    return NextResponse.json({ error: 'محاولات كثيرة. حاول مرة أخرى بعد قليل.' }, { status: 429 });
+
+  const raw = await req.text();
+  if (raw.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'حجم الطلب كبير جداً.' }, { status: 413 });
+  let body: unknown = {};
+  try { body = JSON.parse(raw); } catch { /* validateJoin rejects the empty object */ }
+
+  const v = validateJoin(body);
+  if (!v.ok) return NextResponse.json({ error: v.error, field: v.field }, { status: 400 });
+
+  if (!rateLimit(`join:email:${v.data.email}`, 3, 60 * 60_000))
+    return NextResponse.json({ error: 'محاولات كثيرة. حاول مرة أخرى بعد قليل.' }, { status: 429 });
+
+  if (!supabaseAdmin)
+    return NextResponse.json({ error: 'نظام استقبال الطلبات غير متصل بقاعدة البيانات حالياً. تواصل مع الإدارة.' }, { status: 503 });
+
+  const outcome = await saveApplication((row) => supabaseAdmin!.from('join_applications').insert(row), v.data);
+  if (outcome.kind === 'failed')
+    return NextResponse.json({ error: 'تعذر حفظ الطلب حالياً. حاول مرة أخرى لاحقاً.' }, { status: 500 });
+
+  // 'saved' and 'duplicate' deliberately return the identical response.
+  return NextResponse.json({ ok: true, message: JOIN_GENERIC_OK });
 }

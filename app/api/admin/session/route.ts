@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
   ADMIN_COOKIE,
+  adminConfigured,
   ADMIN_SESSION_MAX_AGE,
   createAdminSessionToken,
   getAdminTokenFromRequest,
@@ -40,6 +41,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (!adminConfigured()) return NextResponse.json({ error: 'لم تُضبط كلمة مرور الإدارة ومفتاح الجلسة بشكل آمن.' }, { status: 503 });
   if (blocked(req)) return NextResponse.json({ error: 'محاولات كثيرة. حاول لاحقاً.' }, { status: 429 });
   const body = await req.json().catch(() => ({}));
   const password = String(body.password || '');
