@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { normalizeVolunteerSlug } from '../lib/volunteer-slug.ts';
 import { MAX_VOLUNTEER_IMAGE_BYTES, SAFE_IMAGE_UPLOAD_BYTES, volunteerImageError } from '../lib/volunteer-image.ts';
 import * as auth from '../lib/admin-auth.ts';
+import { photoStorageFolder, photoStoragePath, imageSignatureMatches, photoUploadFailure } from '../lib/photo-storage.ts';
 
 process.env.ADMIN_PASSWORD = 'a-strong-test-password';
 process.env.ADMIN_SESSION_SECRET = 's'.repeat(32);
@@ -34,6 +35,7 @@ test('quick PIN is only valid with a separate signed trusted-device token', () =
   const old = process.env.ADMIN_PASSWORD;
   process.env.ADMIN_PASSWORD = 'a-different-password';
   assert.equal(auth.verifyAdminQuickPin('0', device), false);
+  assert.equal(auth.verifyAdminSessionToken(session), false);
   process.env.ADMIN_PASSWORD = old;
 });
 test('logo gate is three taps and daily puzzle is removed while daily question stays', () => {
@@ -51,4 +53,37 @@ test('volunteer source images accept 5 MiB and reject larger or invalid files', 
   assert.notEqual(volunteerImageError({size:1000, type:'image/svg+xml'}), null);
   assert.notEqual(volunteerImageError({size:0, type:'image/jpeg'}), null);
   assert.ok(SAFE_IMAGE_UPLOAD_BYTES < 4500000);
+});
+
+
+test('photo storage keys are valid ASCII even when the volunteer slug is Arabic', () => {
+  assert.equal(photoStorageFolder('latin-volunteer'), 'latin-volunteer');
+  assert.equal(photoStorageFolder(''), 'volunteer');
+  const name = 'متطوع-تجريبي';
+  const key = photoStorageFolder(name);
+  assert.match(key, /^volunteer-[a-f0-9]{24}$/);
+  assert.equal(photoStorageFolder(name), key);
+  assert.notEqual(photoStorageFolder('متطوعة-تجريبية'), key);
+  for (const slug of [name, 'arabic-عربي', '../escape', 'éé', 'a/b', '%2e%2e', 'a'.repeat(90), null]) {
+    const path = photoStoragePath(slug, 'image/png');
+    assert.match(path, /^[a-z0-9-]+\/[0-9]+-[a-f0-9-]+\.png$/);
+    assert.doesNotMatch(path, /\.\./);
+  }
+  assert.notEqual(photoStoragePath(name, 'image/png'), photoStoragePath(name, 'image/png'));
+  assert.throws(() => photoStoragePath(name, 'image/svg+xml'));
+  assert.throws(() => photoStoragePath(name, '__proto__'));
+  assert.match(photoStoragePath(name, 'image/jpeg'), /\.jpg$/);
+  for (const source of ['app/api/admin/upload/route.ts','app/api/team-entry/upload/route.ts'])
+    assert.match(readFileSync(source, 'utf8'), /photoStoragePath\(form\?\.get\('slug'\)/);
+});
+test('photo signature checks and storage errors do not expose private object paths', () => {
+  assert.ok(imageSignatureMatches('image/png', Buffer.from([137,80,78,71,13,10,26,10])));
+  assert.ok(imageSignatureMatches('image/jpeg', Buffer.from([255,216,255,0])));
+  assert.ok(imageSignatureMatches('image/webp', Buffer.from('RIFF0000WEBP')));
+  assert.equal(imageSignatureMatches('image/jpeg', Buffer.from('not a photo')), false);
+  const result = photoUploadFailure({ statusCode: '400', message: 'Invalid key: secret-name/123.jpg' });
+  assert.equal(result.status, 502);
+  assert.ok(!result.error.includes('secret-name'));
+  assert.equal(photoUploadFailure({statusCode:'413'}).status, 413);
+  assert.equal(photoUploadFailure({statusCode:'403'}).status, 503);
 });

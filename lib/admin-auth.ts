@@ -32,10 +32,14 @@ export function verifyAdminPassword(password: string) {
   return adminConfigured() && safeEqual(password, adminPassword());
 }
 
+function signSession(payload: string) {
+  return sign('admin-session-v2:' + payload + ':' + adminPassword());
+}
+
 export function createAdminSessionToken() {
   const expires = Date.now() + SESSION_HOURS * 60 * 60 * 1000;
   const payload = String(expires);
-  return `${payload}.${sign(payload)}`;
+  return `${payload}.${signSession(payload)}`;
 }
 
 export function verifyAdminSessionToken(token?: string | null) {
@@ -44,8 +48,9 @@ export function verifyAdminSessionToken(token?: string | null) {
   if (extra.length) return false;
   if (!expiresRaw || !signature) return false;
   const expires = Number(expiresRaw);
-  if (!Number.isFinite(expires) || expires < Date.now()) return false;
-  return safeEqual(signature, sign(expiresRaw));
+  const now = Date.now();
+  if (!Number.isSafeInteger(expires) || expires <= now || expires > now + SESSION_HOURS * 60 * 60 * 1000) return false;
+  return safeEqual(signature, signSession(expiresRaw));
 }
 
 // A trusted-device credential is separate from the short-lived admin session.

@@ -108,14 +108,16 @@ export default function TeamEntry() {
     if (issue) { setMsg({ type: 'err', text: issue }); return; }
     setUploading(true); setMsg(null);
     try {
-      const blob = await squareImage(file);
+      let blob: Blob;
+      try { blob = await squareImage(file); } catch { setMsg({ type: 'err', text: 'تعذر قراءة الصورة. جرّب ملف JPG أو PNG آخر.' }); return; }
       const fd = new FormData(); fd.append('file', new File([blob], blob.type === 'image/png' ? 'avatar.png' : 'avatar.jpg', { type: blob.type })); fd.append('slug', f.slug || slugify(f.full_name));
       const res = await fetch('/api/team-entry/upload', { method: 'POST', body: fd });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) return setMsg({ type: 'err', text: json.error || 'تعذر رفع الصورة.' });
+      if (!res.ok) return setMsg({ type: 'err', text: json.error || (res.status === 413 ? 'حجم الصورة بعد التجهيز أكبر من الحد المتاح.' : 'تعذر رفع الصورة. أعد المحاولة.') });
+      if (typeof json.url !== 'string' || !json.url) return setMsg({ type: 'err', text: 'لم يرجع التخزين رابط الصورة. أعد المحاولة.' });
       setF(p => ({ ...p, avatar_url: json.url, photo_public: true }));
       setMsg({ type: 'ok', text: 'تم رفع الصورة.' });
-    } catch { setMsg({ type: 'err', text: 'تعذر قراءة الصورة. جرّب ملف JPG أو PNG آخر.' }); }
+    } catch { setMsg({ type: 'err', text: 'تعذر الاتصال أثناء رفع الصورة. تحقق من الإنترنت وأعد المحاولة.' }); }
     finally { setUploading(false); }
   }
 
