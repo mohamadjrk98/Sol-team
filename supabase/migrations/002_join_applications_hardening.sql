@@ -25,6 +25,8 @@ do $$ begin
     raise exception 'join_applications has emails that differ only by case; resolve manually, then re-run.';
   end if;
 end $$;
+-- Maintain compatibility with the previous server-side onConflict(email) route.
+create unique index if not exists join_applications_email_legacy_key on public.join_applications (email);
 create unique index if not exists join_applications_email_lower_key on public.join_applications (lower(email));
 
 -- NOT VALID: new/updated rows are checked, existing rows are left untouched.

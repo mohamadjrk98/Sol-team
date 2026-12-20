@@ -2,9 +2,9 @@
 -- Phase 1 / item 1: stop exposing private volunteer data to anonymous readers.
 -- Non-destructive: adds columns, views and grants; deletes no rows and drops no columns.
 -- Rollback: 001_volunteer_privacy.rollback.sql
--- IMPORTANT: apply on a DEV project first. After applying, anon can no longer read
--- public.volunteers directly; the site must read public.public_volunteers instead
--- (this repo's lib/supabase.ts already does after this change).
+-- Apply on a DEV project first. This is the additive pre-deploy stage.
+-- The existing site can still read already-public rows until the new release is live.
+-- Apply 003_volunteer_privacy_lockdown.sql immediately after the cutover.
 
 begin;
 
@@ -25,11 +25,47 @@ update public.volunteers set team_names = array[team_name] where coalesce(cardin
 comment on column public.volunteers.exit_reason is 'INTERNAL ONLY. Never exposed through public views.';
 comment on column public.volunteers.consent_note is 'INTERNAL ONLY. How/when consent was documented.';
 
--- Anything public requires a documented consent date.
+-- Existing profiles were already public before this release. Preserve their existing
+-- visibility and membership cards, without asserting that consent was documented.
+-- Only the first run can mark pre-existing rows as legacy; later drafts stay private.
+do $$ begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'volunteers' and column_name = 'legacy_public'
+  ) then
+    alter table public.volunteers add column legacy_public boolean not null default false;
+    update public.volunteers
+      set legacy_public = true, is_published = true, card_enabled = true,
+          photo_public = nullif(btrim(avatar_url), '') is not null,
+          show_location = nullif(btrim(location), '') is not null,
+          links_public = social_links is not null and social_links <> '{}'::jsonb
+      where volunteer_status <> 'dismissed' and consent_recorded_at is null;
+  end if;
+end $$;
+comment on column public.volunteers.legacy_public is 'Pre-release visibility only; not a consent record. New records cannot use this flag.';
+
+create or replace function public.guard_legacy_volunteer_visibility()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if NEW.legacy_public then
+    if TG_OP = 'INSERT' then
+      raise exception using errcode = '23514', message = 'Legacy visibility cannot be granted to a new member';
+    elsif NOT OLD.legacy_public then
+      raise exception using errcode = '23514', message = 'Legacy visibility cannot be granted again';
+    end if;
+  end if;
+  return NEW;
+end $$;
+drop trigger if exists guard_legacy_volunteer_visibility on public.volunteers;
+create trigger guard_legacy_volunteer_visibility before insert or update on public.volunteers
+for each row execute function public.guard_legacy_volunteer_visibility();
+
+-- Anything newly public requires a documented consent date. Legacy profiles may
+-- remain visible only until edited through an administrative form.
 do $$ begin
   alter table public.volunteers add constraint volunteers_public_requires_consent check (
     not (is_published or photo_public or links_public or card_enabled)
-    or consent_recorded_at is not null
+    or consent_recorded_at is not null or legacy_public
   );
 exception when duplicate_object then null;
 end $$;
@@ -63,20 +99,12 @@ from public.volunteers v
 where v.card_enabled
   and v.volunteer_status <> 'dismissed';
 
--- 3) Lock the base table. Service role (server routes) bypasses RLS/grants as before.
+-- 3) Deployment compatibility: old builds may still read existing published rows.
+-- Do NOT leave this temporary policy in place: apply 003 as soon as the new
+-- builds are serving traffic. This stage does not yet protect private columns.
 drop policy if exists "Public can read volunteers" on public.volunteers;
-revoke all on table public.volunteers from anon, authenticated, public;
--- Existing volunteer-hours RLS joins volunteers on id and team_names. Preserve that
--- authenticated account workflow without granting access to any profile/private columns.
-do $$ begin
-  if to_regclass('public.volunteer_accounts') is not null then
-    execute 'grant select(id, team_names) on public.volunteers to authenticated';
-    execute 'drop policy if exists volunteer_account_read_own_team on public.volunteers';
-    execute 'create policy volunteer_account_read_own_team on public.volunteers for select to authenticated using (
-      exists (select 1 from public.volunteer_accounts va where va.volunteer_id = volunteers.id and va.user_id = (select auth.uid()) and va.active = true)
-    )';
-  end if;
-end $$;
+create policy "Public can read volunteers" on public.volunteers for select to anon, authenticated
+  using (is_published and volunteer_status <> 'dismissed');
 revoke all on table public.public_volunteers, public.public_member_cards from anon, authenticated;
 grant select on public.public_volunteers, public.public_member_cards to anon, authenticated;
 

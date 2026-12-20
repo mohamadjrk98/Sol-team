@@ -34,6 +34,7 @@ export type Volunteer = {
   show_age?: boolean;
   show_location?: boolean;
   card_enabled?: boolean;
+  legacy_public?: boolean;
   consent_recorded_at?: string | null;
   consent_note?: string | null;
 };
@@ -41,7 +42,7 @@ export type Volunteer = {
 /** What the public site may receive: no exit_reason and no admin consent bookkeeping. */
 export type PublicVolunteer = Omit<
   Volunteer,
-  'exit_reason' | 'is_published' | 'photo_public' | 'links_public' | 'show_age' | 'show_location' | 'consent_recorded_at' | 'consent_note'
+  'exit_reason' | 'legacy_public' | 'is_published' | 'photo_public' | 'links_public' | 'show_age' | 'show_location' | 'consent_recorded_at' | 'consent_note'
 >;
 
 /** Minimal data for a membership card (card eligibility is separate from profile visibility). */

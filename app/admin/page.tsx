@@ -42,7 +42,7 @@ type VolunteerRow = {
   exit_reason?: string;
   is_featured: boolean;
   is_published?: boolean; photo_public?: boolean; links_public?: boolean; show_age?: boolean; show_location?: boolean; card_enabled?: boolean;
-  consent_recorded_at?: string | null; consent_note?: string | null;
+  legacy_public?: boolean; consent_recorded_at?: string | null; consent_note?: string | null;
 };
 
 const emptyVolunteer: VolunteerRow = {
@@ -459,6 +459,7 @@ export default function AdminPage() {
         </div>
         <fieldset className="card consent-box" style={{marginBottom:16}}>
           <legend>الخصوصية والموافقة (الافتراضي: غير منشور)</legend>
+          {selected.legacy_public && <p className="muted">العضو منشور من قبل التحديث. وثّق الموافقة أو أوقف النشر عند التعديل.</p>}
           <label className="featured-check"><input type="checkbox" name="consent_confirmed" value="true" checked={Boolean(selected.consent_recorded_at)} onChange={e => setSelected({...selected, consent_recorded_at: e.target.checked ? (selected.consent_recorded_at || new Date().toISOString()) : null})}/> تم توثيق موافقة المتطوع على النشر{selected.consent_recorded_at ? ` (${selected.consent_recorded_at.slice(0,10)})` : ''}</label>
           <label className="label">كيف ومتى وُثّقت الموافقة (داخلي)<input className="input" name="consent_note" value={selected.consent_note || ''} onChange={e => setSelected({...selected, consent_note:e.target.value})}/></label>
           <label className="featured-check"><input type="checkbox" name="is_published" value="true" checked={Boolean(selected.is_published)} onChange={e => setSelected({...selected, is_published:e.target.checked})}/> نشر صفحة المتطوع</label>

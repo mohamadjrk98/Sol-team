@@ -10,14 +10,14 @@ type Form = {
   position_rank: string; specialization: string; joined_date: string; joined_year: string; age: string; location: string;
   avatar_url: string; bio: string; motivation: string; skills: string; works: string; achievements: string; certificates: string;
   exit_reason: string; is_featured: boolean;
-  consent_confirmed: boolean; consent_recorded_at: string; consent_note: string;
+  legacy_public: boolean; consent_confirmed: boolean; consent_recorded_at: string; consent_note: string;
   is_published: boolean; photo_public: boolean; show_age: boolean; show_location: boolean; card_enabled: boolean;
 };
 const empty = (): Form => ({
   slug: '', full_name: '', role: '', hierarchy_level: 'volunteer', team_name: '', team_names: [], volunteer_status: 'active', position_rank: '',
   specialization: '', joined_date: '', joined_year: '', age: '', location: '', avatar_url: '', bio: '', motivation: '',
   skills: '', works: '', achievements: '', certificates: '', exit_reason: '', is_featured: false,
-  consent_confirmed: false, consent_recorded_at: '', consent_note: '',
+  legacy_public: false, consent_confirmed: false, consent_recorded_at: '', consent_note: '',
   is_published: false, photo_public: false, show_age: false, show_location: false, card_enabled: false
 });
 const lines = (a: unknown) => (Array.isArray(a) ? a.join('\n') : '');
@@ -28,7 +28,7 @@ const fromRow = (r: Row): Form => ({
   age: r.age ? String(r.age) : '', location: r.location || '', avatar_url: r.avatar_url || '', bio: r.bio || '', motivation: r.motivation || '',
   skills: lines(r.skills), works: lines(r.works), achievements: lines(r.achievements), certificates: lines(r.certificates),
   exit_reason: r.exit_reason || '', is_featured: Boolean(r.is_featured),
-  consent_confirmed: Boolean(r.consent_recorded_at), consent_recorded_at: r.consent_recorded_at || '', consent_note: r.consent_note || '',
+  legacy_public: Boolean(r.legacy_public), consent_confirmed: Boolean(r.consent_recorded_at), consent_recorded_at: r.consent_recorded_at || '', consent_note: r.consent_note || '',
   is_published: Boolean(r.is_published), photo_public: Boolean(r.photo_public), show_age: Boolean(r.show_age),
   show_location: Boolean(r.show_location), card_enabled: Boolean(r.card_enabled)
 });
@@ -132,7 +132,7 @@ export default function TeamEntry() {
         return;
       }
       setMsg({ type: 'ok', slug: json.slug, text: 'تم الحفظ.' + (json.warnings?.length ? ' ' + json.warnings.join(' ') : '') });
-      setMode('edit'); setF((p) => ({ ...p, slug: json.slug, consent_recorded_at: json.consent_recorded_at || '' }));
+      setMode('edit'); setF((p) => ({ ...p, slug: json.slug, legacy_public: false, consent_recorded_at: json.consent_recorded_at || '' }));
       await loadRows();
     } catch { setMsg({ type: 'err', text: 'انقطع الاتصال أثناء الحفظ. بياناتك ما زالت في النموذج، أعد المحاولة.' }); }
     finally { setBusy(false); }
@@ -214,6 +214,7 @@ export default function TeamEntry() {
           <label className="label">ملاحظات الحالة أو سبب المغادرة<textarea className="textarea" {...text('exit_reason')} /></label></fieldset>
 
         <fieldset className="entry-group entry-publish"><legend>النشر في الموقع</legend>
+          {f.legacy_public && <p className="muted">هذا العضو منشور من قبل التحديث. لم تُسجّل موافقته تلقائياً. عند التعديل وثّق موافقته أو أوقف النشر.</p>}
           <label className="featured-check"><input type="checkbox" {...check('consent_confirmed')} /> وثّقتُ موافقة المتطوع على النشر{f.consent_recorded_at ? ` (${f.consent_recorded_at.slice(0, 10)})` : ''}</label>
           <label className="label">كيف ومتى وُثّقت الموافقة (داخلي)<input className="input" {...text('consent_note')} placeholder="مثال: موافقة شفهية في الاجتماع العام" /></label>
           <label className="featured-check"><input type="checkbox" {...check('is_published')} /> نشر صفحة المتطوع في «فريقنا»</label>

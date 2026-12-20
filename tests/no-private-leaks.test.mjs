@@ -54,3 +54,16 @@ test('team-entry page is unlinked and noindex', () => {
     assert.ok(!readFileSync(f, 'utf8').includes('/team-entry'), `${f} links to /team-entry`);
   assert.ok(readFileSync('app/team-entry/page.tsx', 'utf8').includes('index: false'));
 });
+
+test('legacy visibility is not an accepted input and edits retire the exemption', () => {
+  const validator = readFileSync('lib/volunteer-entry.ts', 'utf8');
+  assert.ok(!validator.includes('legacy_public'));
+  const entry = readFileSync('app/api/team-entry/volunteers/route.ts', 'utf8');
+  assert.ok(entry.includes('legacy_public: false'));
+  const admin = readFileSync('app/api/admin/volunteers/route.ts', 'utf8');
+  assert.ok(admin.includes('legacy_public:false'));
+  const mig = readFileSync('supabase/migrations/001_volunteer_privacy.sql', 'utf8');
+  assert.ok(mig.includes('guard_legacy_volunteer_visibility'));
+  const lockdown = readFileSync('supabase/migrations/003_volunteer_privacy_lockdown.sql', 'utf8');
+  assert.ok(lockdown.includes('revoke all on table public.volunteers from anon, authenticated, public'));
+});

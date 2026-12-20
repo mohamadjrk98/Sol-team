@@ -39,7 +39,7 @@ export async function PUT(req: Request) {
   if (!v.ok) return NextResponse.json({ error: v.error, field: v.field }, { status: 400 });
   const { slug, ...changes } = v.data; // slug is the key: never renamed (QR codes / links depend on it)
   // Only the columns the form owns are written, so social_links etc. are untouched.
-  const { data, error } = await supabaseAdmin.from('volunteers').update(changes).eq('slug', slug as string).select('slug');
+  const { data, error } = await supabaseAdmin.from('volunteers').update({...changes, legacy_public: false}).eq('slug', slug as string).select('slug');
   if (error) {
     if (error.code === '23514') return NextResponse.json({ error: 'لا يمكن سحب توثيق الموافقة بينما بعض بيانات هذا المتطوع منشورة (مثل الروابط الاجتماعية). عدّلها من لوحة /admin أولاً.', field: 'consent_confirmed' }, { status: 409 });
     return NextResponse.json({ error: 'تعذر حفظ التعديلات.' }, { status: 500 });
