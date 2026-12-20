@@ -7,5 +7,5 @@ create table if not exists public.volunteer_registration_requests (
 );
 alter table public.volunteer_registration_requests enable row level security;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-values('volunteer-registration-private','volunteer-registration-private',false,2097152,ARRAY['image/jpeg','image/png','image/webp'])
-on conflict(id) do update set public=false;
+values('volunteer-registration-private','volunteer-registration-private',false,5242880,ARRAY['image/jpeg','image/png','image/webp'])
+on conflict(id) do update set public=false, file_size_limit=excluded.file_size_limit;

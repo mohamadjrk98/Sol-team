@@ -2,6 +2,7 @@
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from 'react';
 import { ImagePlus, Loader2, LogOut, Plus, Save, ShieldCheck, UserRound, ExternalLink, ChevronDown } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
+import { volunteerImageError } from '@/lib/volunteer-image';
 import { LEVELS, TEAMS, slugify } from '@/lib/volunteer-entry';
 
 type Row = Record<string, any>;
@@ -35,7 +36,7 @@ const optionalDetails = [
   { key: 'certificates', label: 'الشهادات', placeholder: 'كل شهادة في سطر' }
 ] as const;
 
-async function squareJpeg(file: File, size = 640): Promise<Blob> {
+async function squareImage(file: File, size = 640): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const side = Math.min(bmp.width, bmp.height);
   const canvas = document.createElement('canvas');
@@ -44,7 +45,7 @@ async function squareJpeg(file: File, size = 640): Promise<Blob> {
   if (!ctx) throw new Error('canvas');
   ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
   bmp.close();
-  return await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), 'image/jpeg', 0.88));
+  return await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), file.type === 'image/png' || file.type === 'image/webp' ? 'image/png' : 'image/jpeg', 0.88));
 }
 
 export default function TeamEntry() {
@@ -103,10 +104,12 @@ export default function TeamEntry() {
   async function pickPhoto(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
+    const issue = volunteerImageError(file);
+    if (issue) { setMsg({ type: 'err', text: issue }); return; }
     setUploading(true); setMsg(null);
     try {
-      const blob = await squareJpeg(file);
-      const fd = new FormData(); fd.append('file', new File([blob], 'avatar.jpg', { type: 'image/jpeg' })); fd.append('slug', f.slug || slugify(f.full_name));
+      const blob = await squareImage(file);
+      const fd = new FormData(); fd.append('file', new File([blob], blob.type === 'image/png' ? 'avatar.png' : 'avatar.jpg', { type: blob.type })); fd.append('slug', f.slug || slugify(f.full_name));
       const res = await fetch('/api/team-entry/upload', { method: 'POST', body: fd });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) return setMsg({ type: 'err', text: json.error || 'تعذر رفع الصورة.' });
@@ -194,7 +197,7 @@ export default function TeamEntry() {
         <fieldset className="entry-group"><legend>الصورة الشخصية</legend>
           <div className="entry-photo">
             {f.avatar_url ? <img src={f.avatar_url} alt="معاينة الصورة" width={96} height={96} /> : <span className="entry-photo-empty"><UserRound size={40} /></span>}
-            <div><label className="btn secondary entry-file"><ImagePlus size={17} /> {uploading ? 'جارٍ الرفع…' : 'اختيار صورة'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickPhoto} disabled={uploading || busy} hidden /></label>
+            <div><label className="btn secondary entry-file"><ImagePlus size={17} /> {uploading ? 'جارٍ الرفع…' : 'اختيار صورة'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickPhoto} disabled={uploading || busy} hidden /></label><small style={{display:'block',marginTop:6}}>JPG / PNG / WEBP — حتى 5MB</small>
               {f.avatar_url && <button type="button" className="btn secondary" onClick={() => setF(p => ({ ...p, avatar_url: '', photo_public: false }))}>إزالة</button>}
               <p className="muted">تُقصّ تلقائياً بشكل مربع.</p></div>
           </div></fieldset>

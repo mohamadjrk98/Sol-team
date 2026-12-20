@@ -3,6 +3,7 @@
 // Cropped avatar is already compressed; send it directly to avoid a second mobile canvas pass.
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import OrganizationChart from '@/components/OrganizationChart';
+import { MAX_VOLUNTEER_IMAGE_BYTES, SAFE_IMAGE_UPLOAD_BYTES } from '@/lib/volunteer-image';
 import type { Volunteer } from '@/lib/types';
 
 type CropDraft = {
@@ -178,7 +179,7 @@ export default function AdminPage() {
     if (!file) return;
     const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     if (!allowed.includes(file.type)) return setError('نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WEBP فقط.');
-    if (file.size>10*1024*1024) return setError('حجم الصورة يجب ألا يتجاوز 10MB قبل القص.');
+    if (file.size>MAX_VOLUNTEER_IMAGE_BYTES) return setError('حجم الصورة يجب ألا يتجاوز 5MB قبل القص.');
 
     const src = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
@@ -227,7 +228,7 @@ export default function AdminPage() {
     const timer = window.setTimeout(() => controller.abort(), 25000);
     try {
       const blob = await cropToBlob(cropDraft);
-      if (blob.size > 2 * 1024 * 1024) {
+      if (blob.size > SAFE_IMAGE_UPLOAD_BYTES) {
         throw new Error('الصورة المقصوصة كبيرة. جرّب تقليل دقة الصورة الأصلية.');
       }
       const mime = blob.type === 'image/png' ? 'image/png' : 'image/jpeg';
@@ -426,7 +427,7 @@ export default function AdminPage() {
                 <label className="file-drop">
                   <input type="file" accept="image/jpeg,image/png,image/webp" onChange={openImageCropper} disabled={uploadingImage} />
                   <span>{uploadingImage ? 'جاري رفع الصورة...' : 'اختر صورة وقصّها'}</span>
-                  <small>JPG / PNG / WEBP — الحد الأقصى 10MB</small>
+                  <small>JPG / PNG / WEBP — الحد الأقصى 5MB</small>
                 </label>
                 {selected.avatar_url && <button type="button" className="btn secondary" onClick={() => setSelected({...selected, avatar_url: ''})}>إزالة الصورة</button>}
                 {imageNote && <p className="success compact">{imageNote}</p>}

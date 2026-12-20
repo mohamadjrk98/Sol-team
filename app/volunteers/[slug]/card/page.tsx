@@ -1,12 +1,8 @@
 import { notFound } from 'next/navigation';
 import MembershipCard from '@/components/MembershipCard';
-import { getMemberCardBySlug, getMemberCardSlugs } from '@/lib/supabase';
+import { getMemberCardBySlug } from '@/lib/supabase';
 
-export const revalidate = 60;
-
-export async function generateStaticParams() {
-  return (await getMemberCardSlugs()).map((slug) => ({ slug }));
-}
+export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
   const card = await getMemberCardBySlug(params.slug);

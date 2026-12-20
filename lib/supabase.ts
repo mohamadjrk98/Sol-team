@@ -1,3 +1,4 @@
+import { normalizeVolunteerSlug } from './volunteer-slug';
 import { createClient } from '@supabase/supabase-js';
 import { defaultSiteSettings, impactMetrics, initiatives, sampleVolunteers } from './sample-data';
 import { ImpactMetric, Initiative, MemberCardData, PublicVolunteer, SiteSettings, Volunteer } from './types';
@@ -50,6 +51,7 @@ export async function getFeaturedVolunteers(): Promise<PublicVolunteer[]> {
 }
 
 export async function getVolunteerBySlug(slug: string): Promise<PublicVolunteer | null> {
+  slug = normalizeVolunteerSlug(slug);
   if (!supabase) return sampleVolunteers.filter((v) => v.slug === slug).map(sampleToPublic)[0] ?? null;
   const { data, error } = await supabase.from('public_volunteers').select(PUBLIC_VOLUNTEER_COLUMNS).eq('slug', slug).maybeSingle();
   if (error) return null;
@@ -58,6 +60,7 @@ export async function getVolunteerBySlug(slug: string): Promise<PublicVolunteer 
 
 /** Membership card data. Independent from profile visibility (card_enabled, not is_published). */
 export async function getMemberCardBySlug(slug: string): Promise<MemberCardData | null> {
+  slug = normalizeVolunteerSlug(slug);
   if (!supabase) {
     const v = sampleVolunteers.find((x) => x.slug === slug);
     return v ? { ...v, avatar_url: v.avatar_url ?? null, profile_published: true } : null;

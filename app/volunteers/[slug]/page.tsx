@@ -1,17 +1,12 @@
 import { notFound } from 'next/navigation';
 import { volunteerGreeting } from '@/lib/volunteer-greeting';
 import Avatar from '@/components/Avatar';
-import { getMemberCardBySlug, getVolunteerBySlug, getVolunteers } from '@/lib/supabase';
+import { getMemberCardBySlug, getVolunteerBySlug } from '@/lib/supabase';
 import Link from 'next/link';
 import MembershipCard from '@/components/MembershipCard';
 import { CalendarDays, GraduationCap, MapPin, UserRound, Activity, CreditCard } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
-
-export async function generateStaticParams() {
-  const volunteers = await getVolunteers();
-  return volunteers.map((v) => ({ slug: v.slug }));
-}
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
   const volunteer = await getVolunteerBySlug(params.slug);
@@ -26,7 +21,7 @@ function ListBlock({ title, items }: { title: string; items: string[] }) {
 }
 
 export default async function VolunteerProfilePage({ params }: { params: { slug: string } }) {
-  const v = await getVolunteerBySlug(decodeURIComponent(params.slug));
+  const v = await getVolunteerBySlug(params.slug);
   if (!v) notFound();
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://sol-team1.vercel.app';
   const profileUrl = `${siteUrl.replace(/\/$/, '')}/volunteers/${encodeURIComponent(v.slug)}`;

@@ -20,6 +20,6 @@ export default function VolunteerCard({ volunteer }: { volunteer: PublicVoluntee
     </div>
     {(volunteer.joined_date || volunteer.joined_year) && <p className="muted join-line"><CalendarDays size={16}/> تاريخ الانضمام: {volunteer.joined_date || volunteer.joined_year}</p>}
     <p className="muted" style={{ minHeight: 52 }}>{volunteer.bio?.slice(0, 95) || 'صفحة تعريفية للمتطوع وأعماله وإنجازاته.'}</p>
-    <Link className="btn secondary" href={`/volunteers/${volunteer.slug}`}>عرض البطاقة <ArrowLeft size={16}/></Link>
+    <Link className="btn secondary" href={`/volunteers/${encodeURIComponent(volunteer.slug)}`}>عرض البطاقة <ArrowLeft size={16}/></Link>
   </article>;
 }

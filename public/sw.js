@@ -1,5 +1,5 @@
-// v3: bump this whenever visibility/consent rules change so old cached pages are purged on activate.
-const CACHE_NAME = 'sol-team-public-v3';
+// v4: bump this whenever visibility/consent rules change so old cached pages are purged on activate.
+const CACHE_NAME = 'sol-team-public-v4';
 const CORE_ASSETS = ['/', '/volunteers', '/impact', '/transparency', '/manifest.json', '/logo.png', '/team-banner.jpg'];
 
 self.addEventListener('install', (event) => {

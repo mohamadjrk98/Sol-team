@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 
 export const ADMIN_COOKIE = 'sol_admin_session';
+export const ADMIN_DEVICE_COOKIE = 'sol_admin_trusted_device';
+export const ADMIN_DEVICE_MAX_AGE = 7 * 24 * 60 * 60;
 const SESSION_HOURS = 12;
 
 function adminPassword() {
@@ -38,16 +40,40 @@ export function createAdminSessionToken() {
 
 export function verifyAdminSessionToken(token?: string | null) {
   if (!adminConfigured() || !token) return false;
-  const [expiresRaw, signature] = token.split('.');
+  const [expiresRaw, signature, ...extra] = token.split('.');
+  if (extra.length) return false;
   if (!expiresRaw || !signature) return false;
   const expires = Number(expiresRaw);
   if (!Number.isFinite(expires) || expires < Date.now()) return false;
   return safeEqual(signature, sign(expiresRaw));
 }
 
-export function getAdminTokenFromRequest(req: Request) {
+// A trusted-device credential is separate from the short-lived admin session.
+function signDevice(payload: string) {
+  return sign('admin-device-v1:' + payload + ':' + adminPassword());
+}
+
+export function createAdminDeviceToken(now = Date.now()) {
+  const payload = String(now + ADMIN_DEVICE_MAX_AGE * 1000) + '.' + crypto.randomBytes(32).toString('hex');
+  return payload + '.' + signDevice(payload);
+}
+
+export function verifyAdminDeviceToken(token?: string | null, now = Date.now()) {
+  if (!adminConfigured() || !token) return false;
+  const [expiresRaw, nonce, signature, ...extra] = token.split('.');
+  if (extra.length || !/^\d+$/.test(expiresRaw || '') || !/^[a-f0-9]{64}$/.test(nonce || '') || !/^[a-f0-9]{64}$/.test(signature || '')) return false;
+  const expires = Number(expiresRaw);
+  if (!Number.isSafeInteger(expires) || expires <= now || expires > now + ADMIN_DEVICE_MAX_AGE * 1000) return false;
+  return safeEqual(signature, signDevice(expiresRaw + '.' + nonce));
+}
+
+export function verifyAdminQuickPin(pin: string, token?: string | null) {
+  return pin === '0' && verifyAdminDeviceToken(token);
+}
+
+export function getAdminTokenFromRequest(req: Request, name = ADMIN_COOKIE) {
   const cookie = req.headers.get('cookie') || '';
-  const match = cookie.match(new RegExp(`(?:^|;\\s*)${ADMIN_COOKIE}=([^;]+)`));
+  const match = cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
   try { return match ? decodeURIComponent(match[1]) : null; } catch { return null; }
 }
 

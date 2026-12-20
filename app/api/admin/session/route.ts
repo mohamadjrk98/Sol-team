@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import {
-  ADMIN_COOKIE,
+  ADMIN_COOKIE, ADMIN_DEVICE_COOKIE, ADMIN_DEVICE_MAX_AGE, createAdminDeviceToken, verifyAdminDeviceToken, verifyAdminQuickPin,
   adminConfigured,
   ADMIN_SESSION_MAX_AGE,
   createAdminSessionToken,
@@ -37,7 +37,7 @@ function registerFailure(req: Request) {
 }
 
 export async function GET(req: Request) {
-  return NextResponse.json({ authenticated: verifyAdminSessionToken(getAdminTokenFromRequest(req)) });
+  return NextResponse.json({ authenticated: verifyAdminSessionToken(getAdminTokenFromRequest(req)), trustedDevice: verifyAdminDeviceToken(getAdminTokenFromRequest(req, ADMIN_DEVICE_COOKIE)) }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 export async function POST(req: Request) {
@@ -45,9 +45,11 @@ export async function POST(req: Request) {
   if (blocked(req)) return NextResponse.json({ error: 'محاولات كثيرة. حاول لاحقاً.' }, { status: 429 });
   const body = await req.json().catch(() => ({}));
   const password = String(body.password || '');
-  if (!verifyAdminPassword(password)) {
+  const master = verifyAdminPassword(password);
+  const trusted = verifyAdminQuickPin(password, getAdminTokenFromRequest(req, ADMIN_DEVICE_COOKIE));
+  if (!master && !trusted) {
     registerFailure(req);
-    return NextResponse.json({ error: 'كلمة المرور غير صحيحة.' }, { status: 401 });
+    return NextResponse.json({ error: password === '0' ? 'استخدم كلمة مرور الإدارة أولاً لتوثيق هذا الجهاز.' : 'كلمة المرور غير صحيحة.' }, { status: 401 });
   }
   attempts.delete(clientKey(req));
   const res = NextResponse.json({ ok: true });
@@ -58,11 +60,18 @@ export async function POST(req: Request) {
     path: '/',
     maxAge: ADMIN_SESSION_MAX_AGE
   });
+  if (master && body.rememberDevice === true) {
+    res.cookies.set(ADMIN_DEVICE_COOKIE, createAdminDeviceToken(), {
+      httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ADMIN_DEVICE_MAX_AGE
+    });
+  }
   return res;
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(ADMIN_COOKIE, '', { httpOnly: true, sameSite: 'strict', path: '/', maxAge: 0 });
+  const options = { httpOnly: true, sameSite: 'strict' as const, secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 0 };
+  res.cookies.set(ADMIN_COOKIE, '', options);
+  if (new URL(req.url).searchParams.get('forget_device') === '1') res.cookies.set(ADMIN_DEVICE_COOKIE, '', options);
   return res;
 }

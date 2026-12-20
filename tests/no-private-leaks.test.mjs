@@ -36,7 +36,7 @@ test('no public insert path for join applications', () => {
 });
 test('service worker never caches member pages and cache version was bumped', () => {
   const sw = readFileSync('public/sw.js', 'utf8');
-  assert.ok(sw.includes("startsWith('/volunteers/')") && sw.includes('sol-team-public-v3'));
+  assert.ok(sw.includes("startsWith('/volunteers/')") && sw.includes('sol-team-public-v4'));
 });
 
 test('every team-entry API handler checks the entry session before touching data', () => {
