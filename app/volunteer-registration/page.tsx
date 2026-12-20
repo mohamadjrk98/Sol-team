@@ -2,6 +2,7 @@
 import {useState, type FormEvent} from 'react';
 import { SAFE_IMAGE_UPLOAD_BYTES, volunteerImageError } from '@/lib/volunteer-image';
 import { optimizeImage } from '@/lib/image-optimizer';
+import { TEAMS } from '@/lib/teams';
 export default function RegistrationPage(){
  const [busy,setBusy]=useState(false),[done,setDone]=useState(false),[error,setError]=useState('');
  async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError('');
@@ -15,7 +16,7 @@ export default function RegistrationPage(){
  <div className="sol-warm-section-title">خلّينا نتعرّف عليك ✨</div>
  <label>اسمك الكامل باللغة الإنجليزية <span className="sol-warm-required">*</span><input name="full_name" required minLength={5} maxLength={120} pattern="[A-Za-z][A-Za-z .\x27-]*[A-Za-z]" title="اكتب الاسم باللغة الإنجليزية فقط" placeholder="مثال: Sidra Mohammad" autoComplete="name" dir="ltr"/></label>
  <label>رقم للتواصل معك (اختياري)<input name="phone" type="tel" maxLength={30} placeholder="رقم الهاتف" autoComplete="tel"/></label>
- <label>بأي فريق عم تترك بصمتك؟ <span className="sol-warm-required">*</span><select name="team_name" required defaultValue=""><option value="" disabled>اختَر فريقك</option>{['مكتب المؤثرات الإعلامية والتمكين البشري','فريق الدراسات العامة','فريق الخدمات الميدانية','فريق التبرعات','غير محدد بعد'].map(t=><option key={t}>{t}</option>)}</select></label>
+ <label>بأي فريق عم تترك بصمتك؟ <span className="sol-warm-required">*</span><select name="team_name" required defaultValue=""><option value="" disabled>اختَر فريقك</option>{[...TEAMS,'غير محدد بعد'].map(t=><option key={t}>{t}</option>)}</select></label>
  <label>شو صفتك التطوعية؟ <span className="sol-warm-required">*</span><select name="role" required defaultValue=""><option value="" disabled>اختَر صفتك التطوعية</option>{['متطوع','منسق','إدارة','غير ذلك'].map(role=><option key={role} value={role}>{role}</option>)}</select></label>
  <div className="sol-warm-section-title">صورتك… لتكون بطاقتك أقرب إلك 📸</div>
  <p className="sol-warm-helper">اختَر صورة واضحة لوجهك، ويفضّل بخلفية بسيطة.</p>

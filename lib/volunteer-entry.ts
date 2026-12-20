@@ -2,6 +2,8 @@
 // Fields mirror exactly what the public volunteer cards/profile show (see components/VolunteerCard,
 // app/volunteers/[slug]/page.tsx, components/MembershipCard).
 import { cleanText, normalizeDigits, parseAge } from './validation';
+import { TEAMS, normalizeTeamNames } from './teams';
+export { TEAMS } from './teams';
 
 export const LEVELS = {
   board: { label: 'إدارة', department: 'الإدارة', defaultRank: 1 },
@@ -11,7 +13,7 @@ export const LEVELS = {
 export type Level = keyof typeof LEVELS;
 
 export const STATUSES = { active: 'نشط', vacation: 'إجازة', paused: 'معلّق', left: 'غادر', dismissed: 'تم فصله' } as const;
-export const TEAMS = ['مكتب المؤثرات الإعلامية والتمكين البشري','فريق الدراسات العامة','فريق الخدمات الميدانية','فريق التبرعات','فريق الرصد', 'الفريق الميداني', 'الفريق الإعلامي', 'فريق التوعية'] as const;
+
 
 export function slugify(input: unknown): string {
   return String(input ?? '')
@@ -44,7 +46,7 @@ export function validateEntry(body: unknown): EntryResult {
   const level = String(b.hierarchy_level || 'volunteer') as Level;
   if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) return fail('hierarchy_level', 'المستوى التنظيمي غير صحيح.');
 
-  const teams = [...new Set(splitList(b.team_names ?? b.team_name))];
+  const teams = normalizeTeamNames(splitList(b.team_names ?? b.team_name));
   if (teams.some(t=>!(TEAMS as readonly string[]).includes(t))) return fail('team_name', 'الفريق غير معروف.');
   const team_name = teams[0] || '';
   if (team_name && !(TEAMS as readonly string[]).includes(team_name)) return fail('team_name', 'الفريق غير معروف.');

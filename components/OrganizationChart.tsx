@@ -8,6 +8,7 @@ import {
   Search, ArrowLeft, ShieldCheck, UserRound
 } from 'lucide-react';
 import type { Volunteer } from '@/lib/types';
+import { TEAMS, normalizeTeamNames } from '@/lib/teams';
 
 type Props = {
   volunteers: Volunteer[];
@@ -26,16 +27,7 @@ const sortPeople = (people: Volunteer[]) =>
   );
 
 function teamsOf(v: Volunteer): string[] {
-  return Array.from(
-    new Set(
-      (v.team_names?.length
-        ? v.team_names
-        : v.team_name
-          ? [v.team_name]
-          : []
-      ).filter(Boolean)
-    )
-  );
+  return normalizeTeamNames(v.team_names?.length ? v.team_names : (v.team_name ? [v.team_name] : []));
 }
 
 function PersonCard({
@@ -100,13 +92,7 @@ export default function OrganizationChart({ volunteers, adminMode = false }: Pro
 
   const teams = useMemo(() => {
     const map = new Map<string, Volunteer[]>();
-    const configuredTeams = [
-      'مكتب المؤثرات الإعلامية والتمكين البشري',
-      'فريق الدراسات العامة',
-      'فريق الخدمات الميدانية',
-      'فريق التبرعات'
-    ];
-    configuredTeams.forEach(name => map.set(name, []));
+    TEAMS.forEach(name => map.set(name, []));
 
     for (const person of people) {
       if (person.hierarchy_level === 'board') continue;
@@ -193,7 +179,7 @@ export default function OrganizationChart({ volunteers, adminMode = false }: Pro
       <div className="sol-org-stats">
         <div><Crown size={21}/><strong>{board.length}</strong><span>الإدارة</span></div>
         <div><ShieldCheck size={21}/><strong>{coordinators.length}</strong><span>المنسقون</span></div>
-        <div><Network size={21}/><strong>{teams.length}</strong><span>الفرق</span></div>
+        <div><Network size={21}/><strong>{TEAMS.length}</strong><span>الفرق</span></div>
         <div><Users size={21}/><strong>{people.length}</strong><span>إجمالي الأعضاء</span></div>
       </div>
 
@@ -278,7 +264,7 @@ export default function OrganizationChart({ volunteers, adminMode = false }: Pro
         <section id="sol-v4-org-teams" className="sol-org-tier">
           <div className="sol-org-node sol-org-team-node">
             <Network size={26}/>
-            <span><strong>الفرق التطوعية</strong><small>{teams.length} فريق</small></span>
+            <span><strong>الفرق التطوعية</strong><small>{TEAMS.length} فريق</small></span>
           </div>
 
           <div className="sol-org-teams">

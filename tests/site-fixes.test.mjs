@@ -87,3 +87,30 @@ test('photo signature checks and storage errors do not expose private object pat
   assert.equal(photoUploadFailure({statusCode:'413'}).status, 413);
   assert.equal(photoUploadFailure({statusCode:'403'}).status, 503);
 });
+
+test('the six current teams are available in all entry surfaces and legacy office maps only to media', async () => {
+  const { TEAMS, normalizeTeamNames, LEGACY_MEDIA_TEAM } = await import('../lib/teams.ts');
+  const { validateEntry } = await import('../lib/volunteer-entry.ts');
+  assert.equal(TEAMS.length, 6);
+  assert.ok(TEAMS.includes('الفريق الإعلامي'));
+  assert.ok(TEAMS.includes('فريق التوعية'));
+  assert.ok(TEAMS.includes('فريق الأرشيف الإلكتروني'));
+  assert.ok(!TEAMS.includes(LEGACY_MEDIA_TEAM));
+  assert.deepEqual(normalizeTeamNames([LEGACY_MEDIA_TEAM, 'فريق التبرعات', 'الفريق الإعلامي']), ['الفريق الإعلامي','فريق التبرعات']);
+  const result = validateEntry({full_name:'عضو تجريبي', team_names:[LEGACY_MEDIA_TEAM,'فريق التبرعات']});
+  assert.ok(result.ok);
+  assert.deepEqual(result.data.team_names,['الفريق الإعلامي','فريق التبرعات']);
+  for (const team of TEAMS) assert.ok(validateEntry({full_name:'عضو تجريبي',team_names:[team]}).ok,team);
+  for (const file of ['components/TeamEntry.tsx','app/admin/page.tsx','app/join/page.tsx','app/volunteer-registration/page.tsx','app/api/volunteer-registration/route.ts','components/OrganizationChart.tsx','components/VolunteerSearch.tsx'])
+    assert.match(readFileSync(file,'utf8'), /\bTEAMS\b/,file);
+  assert.doesNotMatch(readFileSync('components/TeamEntry.tsx','utf8'), /TEAMS\.filter/);
+});
+test('membership ID uses the full slug, and the upper join button alone is removed', async () => {
+  const { memberId } = await import('../lib/member-id.ts');
+  assert.equal(memberId(1,'ميسان-سامر-الجدي'),'SOL-001-ميسان-سامر-الجدي');
+  assert.equal(memberId(30,'example-user'),'SOL-030-EXAMPLE-USER');
+  assert.equal(memberId(10,'a'.repeat(80)),'SOL-010-'+'A'.repeat(80));
+  assert.doesNotMatch(readFileSync('components/MembershipCard.tsx','utf8'),/slug\.slice/);
+  assert.doesNotMatch(readFileSync('components/Header.tsx','utf8'), /href="\/join"/);
+  assert.ok(existsSync('app/join/page.tsx'));
+});

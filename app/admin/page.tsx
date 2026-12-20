@@ -4,6 +4,7 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import OrganizationChart from '@/components/OrganizationChart';
 import { MAX_VOLUNTEER_IMAGE_BYTES, SAFE_IMAGE_UPLOAD_BYTES } from '@/lib/volunteer-image';
+import { TEAMS, normalizeTeamNames, normalizeTeamName } from '@/lib/teams';
 import type { Volunteer } from '@/lib/types';
 
 type CropDraft = {
@@ -83,12 +84,7 @@ export default function AdminPage() {
     return matchesStatus && searchableText.includes(query.trim().toLocaleLowerCase('ar'));
   }), [volunteers, query, statusFilter]);
 
-  const teamOptions = [
-    'مكتب المؤثرات الإعلامية والتمكين البشري',
-    'فريق الدراسات العامة',
-    'فريق الخدمات الميدانية',
-    'فريق التبرعات'
-  ];
+  const teamOptions = TEAMS;
 
   function toggleTeam(team: string) {
     setSelected(current => {
@@ -113,7 +109,7 @@ export default function AdminPage() {
     const res = await fetch('/api/admin/volunteers');
     const json = await res.json(); setLoading(false);
     if (!res.ok) return setError(json.error || 'تعذر تحميل البيانات.');
-    setVolunteers(json.volunteers || []);
+    setVolunteers((json.volunteers || []).map((v: VolunteerRow) => { const team_names = normalizeTeamNames(v.team_names?.length ? v.team_names : (v.team_name ? [v.team_name] : [])); return {...v, team_name: team_names[0] || '', team_names}; }));
     setStatus('تم تحميل بيانات المتطوعين.');
   }
 
@@ -144,7 +140,7 @@ export default function AdminPage() {
       }
     } else {
       const level = params.get('level');
-      const team = params.get('team') || '';
+      const team = normalizeTeamName(params.get('team') || '');
       const hierarchy_level = ['board', 'coordinator', 'volunteer'].includes(level || '')
         ? String(level)
         : 'volunteer';

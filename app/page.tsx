@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function HomePage(){
  const [settings,volunteers,featured,initiatives,metrics,banners,heroImage]=await Promise.all([getSiteSettings(),getVolunteers(),getFeaturedVolunteers(),getInitiatives(),getImpactMetrics(),getHomeBanners(),getHomeHeroImage()]);
- const latest=initiatives.slice(0,3);const active=volunteers.filter(v=>(v.volunteer_status||'active')==='active').length;const teams=new Set(volunteers.flatMap(v=>v.team_names?.length?v.team_names:(v.team_name?[v.team_name]:[]))).size||fieldTeams.length;const completed=initiatives.filter(i=>i.status==='completed').length;const hours=metrics.find(m=>m.label.includes('ساعات'));
+ const latest=initiatives.slice(0,3);const active=volunteers.filter(v=>(v.volunteer_status||'active')==='active').length;const teams=fieldTeams.length;const completed=initiatives.filter(i=>i.status==='completed').length;const hours=metrics.find(m=>m.label.includes('ساعات'));
  return <main id="main-content" className="sol-v8-main">
   <section className="hero home-hero"><div className="container hero-grid"><div className="hero-copy"><span className="eyebrow"><Sparkles size={15}/> تأسس بتاريخ {settings.founded_at}</span><h1>{settings.team_name}</h1><p className="slogan">{settings.slogan}</p><p className="lead">{settings.description}</p><div className="hero-actions">
 <Link className="btn yellow" href="/join">انضم إلى الفريق <ArrowLeft size={18}/></Link>

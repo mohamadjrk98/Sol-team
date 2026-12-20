@@ -4,6 +4,7 @@ import { ImagePlus, Loader2, LogOut, Plus, Save, ShieldCheck, UserRound, Externa
 import ThemeToggle from './ThemeToggle';
 import { volunteerImageError } from '@/lib/volunteer-image';
 import { LEVELS, TEAMS, slugify } from '@/lib/volunteer-entry';
+import { normalizeTeamNames } from '@/lib/teams';
 
 type Row = Record<string, any>;
 type Form = {
@@ -21,7 +22,7 @@ const lines = (a: unknown) => (Array.isArray(a) ? a.join('\n') : '');
 const fromRow = (r: Row): Form => ({
   ...empty(), slug: r.slug, full_name: r.full_name || '', role: r.role || '', hierarchy_level: r.hierarchy_level || 'volunteer',
   original_level: r.hierarchy_level || 'volunteer',
-  team_names: r.team_names?.length ? r.team_names : (r.team_name ? [r.team_name] : []), volunteer_status: r.volunteer_status || 'active',
+  team_names: normalizeTeamNames(r.team_names?.length ? r.team_names : (r.team_name ? [r.team_name] : [])), volunteer_status: r.volunteer_status || 'active',
   joined_date: r.joined_date || '', joined_year: r.joined_year ? String(r.joined_year) : '',
   age: r.age ? String(r.age) : '', location: r.location || '', avatar_url: r.avatar_url || '', bio: r.bio || '', motivation: r.motivation || '',
   skills: lines(r.skills), works: lines(r.works), achievements: lines(r.achievements), certificates: lines(r.certificates),
@@ -186,7 +187,7 @@ export default function TeamEntry() {
         <fieldset className="entry-group"><legend>البيانات الأساسية</legend><div className="form-grid">
           <label className="label">الاسم الكامل *<input className="input" {...text('full_name')} required /></label>
           <label className="label">المستوى التنظيمي<select className="input" {...text('hierarchy_level')}>{Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></label>
-          <div className="label wide">الفرق<div>{TEAMS.filter((t,i)=>i<4||f.team_names.includes(t)).map(t => <label className="featured-check" key={t}><input type="checkbox" checked={f.team_names.includes(t)} onChange={e => setF(p => { const teams = e.target.checked ? [...p.team_names,t] : p.team_names.filter(x=>x!==t); return {...p,team_names:teams}; })}/>{t}</label>)}</div></div>
+          <div className="label wide">الفرق<div>{TEAMS.map(t => <label className="featured-check" key={t}><input type="checkbox" checked={f.team_names.includes(t)} onChange={e => setF(p => { const teams = e.target.checked ? [...p.team_names,t] : p.team_names.filter(x=>x!==t); return {...p,team_names:teams}; })}/>{t}</label>)}</div></div>
         </div></fieldset>
 
         <fieldset className="entry-group"><legend>الانضمام والتعريف</legend><div className="form-grid">

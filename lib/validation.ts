@@ -1,3 +1,4 @@
+import { normalizeTeamName } from './teams';
 // Shared by the join form (browser) and /api/join (server). Keep this file dependency-free.
 
 export const AGE_MIN = 12;
@@ -115,7 +116,7 @@ export function validateJoin(body: unknown): JoinValidation {
       age: age.value,
       city: opt.city,
       specialization: opt.specialization,
-      preferred_team: opt.preferred_team,
+      preferred_team: normalizeTeamName(opt.preferred_team),
       motivation,
       availability: opt.availability,
       experience: opt.experience

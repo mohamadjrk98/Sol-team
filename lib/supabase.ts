@@ -1,4 +1,5 @@
 import { normalizeVolunteerSlug } from './volunteer-slug';
+import { normalizeTeamName, normalizeTeamNames, normalizeTeamRole } from './teams';
 import { createClient } from '@supabase/supabase-js';
 import { defaultSiteSettings, impactMetrics, initiatives, sampleVolunteers } from './sample-data';
 import { ImpactMetric, Initiative, MemberCardData, PublicVolunteer, SiteSettings, Volunteer } from './types';
@@ -19,10 +20,16 @@ const PUBLIC_VOLUNTEER_COLUMNS =
 const MEMBER_CARD_COLUMNS =
   'slug,full_name,role,department,team_name,team_names,specialization,position_rank,joined_year,joined_date,volunteer_status,avatar_url,profile_published';
 
+function currentTeamFields(v: {team_name?: string | null; team_names?: string[]; role?: string}) {
+  const team_names = normalizeTeamNames([...(v.team_names || []), ...(v.team_name ? [v.team_name] : [])]);
+  return { team_names, team_name: (v.team_name && normalizeTeamName(v.team_name)) || team_names[0] || null, role: normalizeTeamRole(v.role || 'متطوع') };
+}
+
 function normalizeVolunteer(v: any): PublicVolunteer {
   const { exit_reason: _drop, ...rest } = v; // defence in depth: never forward it even if a column slips in
   return {
     ...rest,
+    ...currentTeamFields(v),
     skills: v.skills ?? [],
     achievements: v.achievements ?? [],
     works: v.works ?? [],
@@ -63,10 +70,10 @@ export async function getMemberCardBySlug(slug: string): Promise<MemberCardData 
   slug = normalizeVolunteerSlug(slug);
   if (!supabase) {
     const v = sampleVolunteers.find((x) => x.slug === slug);
-    return v ? { ...v, avatar_url: v.avatar_url ?? null, profile_published: true } : null;
+    return v ? { ...v, ...currentTeamFields(v), avatar_url: v.avatar_url ?? null, profile_published: true } : null;
   }
   const { data } = await supabase.from('public_member_cards').select(MEMBER_CARD_COLUMNS).eq('slug', slug).maybeSingle();
-  return (data as MemberCardData | null) ?? null;
+  return data ? { ...(data as MemberCardData), ...currentTeamFields(data) } : null;
 }
 
 export async function getMemberCardSlugs(): Promise<string[]> {
@@ -86,7 +93,7 @@ function normalizeInitiative(i: any): Initiative {
     date: i.date,
     location: i.location,
     image_url: i.image_url || '/team-banner.jpg',
-    team: i.team,
+    team: i.team ? normalizeTeamName(i.team) : i.team,
     beneficiaries_count: Number(i.beneficiaries_count ?? 0),
     volunteer_hours: Number(i.volunteer_hours ?? 0),
     progress_percent: Number(i.progress_percent ?? 0),

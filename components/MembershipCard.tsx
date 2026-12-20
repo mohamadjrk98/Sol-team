@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { Download, Loader2, Printer, RefreshCw } from 'lucide-react';
 import { MemberCardData } from '@/lib/types';
+import { memberId as formatMemberId } from '@/lib/member-id';
 
 const statusLabels: Record<string, string> = {
   active: 'نشط',
@@ -33,7 +34,8 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState('');
   const [flipped, setFlipped] = useState(false);
-  const memberId = `SOL-${String(volunteer.position_rank || 0).padStart(3, '0')}-${volunteer.slug.slice(0, 4).toUpperCase()}`;
+  const memberId = formatMemberId(volunteer.position_rank, volunteer.slug);
+  const idSize = memberId.length > 55 ? 'small' : memberId.length > 30 ? 'medium' : 'normal';
   const initials = volunteerInitials(volunteer.full_name || '');
 
 
@@ -133,7 +135,7 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
 
         <footer className="sol-id-bottom">
           <span>OFFICIAL VOLUNTEER CARD</span>
-          <strong>{memberId}</strong>
+          <strong className={`sol-member-id sol-member-id-${idSize}`} dir="ltr">{memberId}</strong>
         </footer>
       </div>
     );
@@ -153,7 +155,7 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
         <div className="sol-id-details">
           <div>
             <span>رقم العضوية</span>
-            <strong dir="ltr">{memberId}</strong>
+            <strong className={`sol-member-id sol-member-id-${idSize}`} dir="ltr">{memberId}</strong>
           </div>
 
           <div>

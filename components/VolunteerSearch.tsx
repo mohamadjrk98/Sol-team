@@ -1,5 +1,6 @@
 'use client';
 
+import { TEAMS } from '@/lib/teams';
 import { useMemo, useState } from 'react';
 import VolunteerCard from './VolunteerCard';
 import { PublicVolunteer } from '@/lib/types';
@@ -13,7 +14,7 @@ export default function VolunteerSearch({ volunteers }: { volunteers: PublicVolu
   const [status, setStatus] = useState('all');
   const [level, setLevel] = useState('all');
 
-  const teams = useMemo(() => Array.from(new Set(volunteers.flatMap(v => v.team_names?.length ? v.team_names : (v.team_name ? [v.team_name] : [])))) as string[], [volunteers]);
+  const teams = useMemo(() => Array.from(new Set([...TEAMS, ...volunteers.flatMap(v => v.team_names?.length ? v.team_names : (v.team_name ? [v.team_name] : []))])) as string[], [volunteers]);
   const filtered = useMemo(() => volunteers.filter(v => {
     const haystack = [v.full_name, v.role, v.department, v.team_name, ...(v.team_names || []), v.specialization, v.location, ...(v.skills || []), ...(v.works || [])].join(' ').toLowerCase();
     return (!q || haystack.includes(q.toLowerCase())) &&

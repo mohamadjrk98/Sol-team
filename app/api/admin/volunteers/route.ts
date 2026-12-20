@@ -1,3 +1,4 @@
+import { normalizeTeamNames, normalizeTeamName, normalizeTeamRole } from '@/lib/teams';
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { isAdminRequest } from '@/lib/admin-auth';
@@ -11,8 +12,8 @@ function revalidatePublic(slug:string){for(const p of ['/','/volunteers',`/volun
 function payloadFrom(body:any){
   const name=String(body.full_name||'').trim();
   const slug=String(body.slug||'').trim().toLowerCase().replace(/[\u064B-\u0652]/g,'').replace(/[^a-z0-9\u0600-\u06FF]+/g,'-').replace(/^-+|-+$/g,'');
-  const teamNames=split(body.team_names);
-  return { slug, full_name:name, role:String(body.role||'').trim()||'متطوع', hierarchy_level:body.hierarchy_level||'volunteer', department:String(body.department||'').trim()||null, team_name:teamNames[0]||String(body.team_name||'').trim()||null, team_names:teamNames, position_rank:numberOrNull(body.position_rank)??100, specialization:String(body.specialization||'').trim()||null, joined_year:numberOrNull(body.joined_year), joined_date:body.joined_date||null, location:String(body.location||'').trim()||null, age:numberOrNull(body.age), avatar_url:String(body.avatar_url||'').trim()||null, bio:String(body.bio||'').trim()||null, motivation:String(body.motivation||'').trim()||null, skills:split(body.skills), achievements:split(body.achievements), works:split(body.works), certificates:split(body.certificates), social_links:body.social_links||{}, volunteer_status:body.volunteer_status||'active', exit_reason:String(body.exit_reason||'').trim()||null, is_featured:flag(body.is_featured),
+  const teamNames=normalizeTeamNames(split(body.team_names));
+  return { slug, full_name:name, role:normalizeTeamRole(String(body.role||'').trim())||'متطوع', hierarchy_level:body.hierarchy_level||'volunteer', department:String(body.department||'').trim()||null, team_name:teamNames[0]||normalizeTeamName(String(body.team_name||''))||null, team_names:teamNames, position_rank:numberOrNull(body.position_rank)??100, specialization:String(body.specialization||'').trim()||null, joined_year:numberOrNull(body.joined_year), joined_date:body.joined_date||null, location:String(body.location||'').trim()||null, age:numberOrNull(body.age), avatar_url:String(body.avatar_url||'').trim()||null, bio:String(body.bio||'').trim()||null, motivation:String(body.motivation||'').trim()||null, skills:split(body.skills), achievements:split(body.achievements), works:split(body.works), certificates:split(body.certificates), social_links:body.social_links||{}, volunteer_status:body.volunteer_status||'active', exit_reason:String(body.exit_reason||'').trim()||null, is_featured:flag(body.is_featured),
     legacy_public:false, is_published:flag(body.is_published), photo_public:flag(body.photo_public), links_public:flag(body.links_public), show_age:flag(body.show_age), show_location:flag(body.show_location), card_enabled:flag(body.card_enabled),
     consent_recorded_at: flag(body.consent_confirmed) ? (String(body.consent_recorded_at||'').trim()||new Date().toISOString()) : null,
     consent_note:String(body.consent_note||'').trim()||null };

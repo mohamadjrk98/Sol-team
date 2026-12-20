@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Menu, UserPlus, X, ShieldCheck } from 'lucide-react';
+import { Menu, X, ShieldCheck } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 export default function Header({ shortName = 'أبناء الأرض' }: { shortName?: string }) {
@@ -91,7 +91,6 @@ export default function Header({ shortName = 'أبناء الأرض' }: { shortN
 
         <div className="nav-actions">
           <ThemeToggle />
-          <Link className="btn" href="/join"><UserPlus size={18}/> انضم إلينا</Link>
           <button className="mobile-menu-btn" type="button" onClick={() => setMenuOpen(v => !v)} aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} aria-expanded={menuOpen}>
             {menuOpen ? <X size={22}/> : <Menu size={22}/>} 
           </button>
