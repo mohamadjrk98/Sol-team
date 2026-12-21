@@ -5,6 +5,7 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 're
 import OrganizationChart from '@/components/OrganizationChart';
 import { MAX_VOLUNTEER_IMAGE_BYTES, SAFE_IMAGE_UPLOAD_BYTES } from '@/lib/volunteer-image';
 import { TEAMS, normalizeTeamNames, normalizeTeamName } from '@/lib/teams';
+import { volunteerNameSlug } from '@/lib/volunteer-slug';
 import type { Volunteer } from '@/lib/types';
 
 type CropDraft = {
@@ -61,7 +62,6 @@ function arrToText(items?: string[]) { return (items || []).join('\n'); }
 function textToArr(value: FormDataEntryValue | null) { return String(value || '').split(/\r?\n/); }
 function cleanTextArr(value: FormDataEntryValue | null) { return String(value || '').split(/\r?\n/).map(v => v.trim()).filter(Boolean); }
 function num(value: FormDataEntryValue | null) { const n = Number(value); return Number.isFinite(n) && n > 0 ? n : null; }
-function makeSlug(name: string) { return name.trim().toLowerCase().replace(/[\u064B-\u0652]/g, '').replace(/[^a-z0-9\u0600-\u06FF]+/g, '-').replace(/^-+|-+$/g, ''); }
 
 export default function AdminPage() {
   const [volunteers, setVolunteers] = useState<VolunteerRow[]>([]);
@@ -104,13 +104,13 @@ export default function AdminPage() {
     });
   }
 
-  async function loadVolunteers() {
+  async function loadVolunteers(message = 'تم تحميل بيانات المتطوعين.') {
     setError(''); setStatus(''); setLoading(true);
-    const res = await fetch('/api/admin/volunteers');
+    const res = await fetch('/api/admin/volunteers', { cache: 'no-store' });
     const json = await res.json(); setLoading(false);
     if (!res.ok) return setError(json.error || 'تعذر تحميل البيانات.');
     setVolunteers((json.volunteers || []).map((v: VolunteerRow) => { const team_names = normalizeTeamNames(v.team_names?.length ? v.team_names : (v.team_name ? [v.team_name] : [])); return {...v, team_name: team_names[0] || '', team_names}; }));
-    setStatus('تم تحميل بيانات المتطوعين.');
+    setStatus(message);
   }
 
   useEffect(() => { loadVolunteers(); }, []);
@@ -164,7 +164,6 @@ export default function AdminPage() {
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }, [volunteers]);
-  useEffect(() => { if (selected.full_name && !selected.slug) setSelected(s => ({ ...s, slug: makeSlug(s.full_name) })); }, [selected.full_name, selected.slug]);
 
 
   async function openImageCropper(e: ChangeEvent<HTMLInputElement>) {
@@ -231,7 +230,7 @@ export default function AdminPage() {
       const ext = mime === 'image/png' ? 'png' : 'jpg';
       const file = new File([blob], `cropped-avatar.${ext}`, { type: mime });
       const form = new FormData();
-      form.append('slug', selected.slug || makeSlug(selected.full_name || 'volunteer'));
+      form.append('slug', selected.slug || volunteerNameSlug(selected.full_name || 'volunteer'));
       form.append('file', file);
       const res = await fetch('/api/admin/upload', { method: 'POST', body: form, signal: controller.signal, cache: 'no-store' });
       const json: {error?: string; url?: string} = await res.json().catch(() => ({}));
@@ -259,7 +258,8 @@ export default function AdminPage() {
     e.preventDefault(); setStatus(''); setError(''); setLoading(true);
     const form = new FormData(e.currentTarget);
     const payload = {
-      slug: String(form.get('slug') || '').trim() || makeSlug(String(form.get('full_name') || '')),
+      id: selected.id,
+      slug: selected.id ? selected.slug : undefined,
       full_name: String(form.get('full_name') || '').trim(),
       role: String(form.get('role') || '').trim(),
       hierarchy_level: String(form.get('hierarchy_level') || 'volunteer'),
@@ -294,19 +294,22 @@ export default function AdminPage() {
       consent_recorded_at: selected.consent_recorded_at || '',
       consent_note: String(form.get('consent_note') || '')
     };
-    const method = volunteers.some(v => v.slug === selected.slug) ? 'PUT' : 'POST';
-    const res = await fetch('/api/admin/volunteers', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-    const json = await res.json(); setLoading(false);
-    if (!res.ok) return setError(json.error || 'حدث خطأ أثناء الحفظ.');
-    setStatus('تم حفظ البيانات بنجاح.' + (json.warnings?.length ? ' ' + json.warnings.join(' ') : ''));
-    setSelected(emptyVolunteer);
-    await loadVolunteers();
+    const method = selected.id ? 'PUT' : 'POST';
+    try {
+      const res = await fetch('/api/admin/volunteers', { method, headers: { 'Content-Type': 'application/json' }, cache: 'no-store', body: JSON.stringify(payload) });
+      const json = await res.json().catch(()=>({}));
+      if (!res.ok || !json.ok) return setError(json.error || 'حدث خطأ أثناء الحفظ. بقيت بيانات النموذج كما هي.');
+      setSelected(emptyVolunteer);
+      await loadVolunteers('تم حفظ البيانات بنجاح.' + (json.warnings?.length ? ' ' + json.warnings.join(' ') : ''));
+    } catch {
+      setError('تعذر التأكد من الحفظ. حدّث القائمة للتحقق قبل إعادة الإرسال.');
+    } finally { setLoading(false); }
   }
 
-  async function remove(slug: string) {
+  async function remove(id: string, slug: string) {
     if (!confirm('هل أنت متأكد من حذف هذه البطاقة؟')) return;
     setLoading(true); setError(''); setStatus('');
-    const res = await fetch(`/api/admin/volunteers?slug=${encodeURIComponent(slug)}`, { method: 'DELETE' });
+    const res = await fetch(`/api/admin/volunteers?id=${encodeURIComponent(id)}&slug=${encodeURIComponent(slug)}`, { method: 'DELETE' });
     const json = await res.json(); setLoading(false);
     if (!res.ok) return setError(json.error || 'تعذر الحذف.');
     setStatus('تم حذف المتطوع.');
@@ -325,7 +328,7 @@ export default function AdminPage() {
         <div className="admin-login-card session-card">
           <strong>جلسة الإدارة فعّالة</strong>
           <p>تم التحقق من صلاحيتك. يمكنك إدارة السجلات والصور مباشرة دون إعادة كتابة كلمة المرور.</p>
-          <button className="btn yellow" onClick={loadVolunteers} disabled={loading}>{loading ? 'جاري التحديث...' : 'تحديث البيانات'}</button>
+          <button className="btn yellow" onClick={() => loadVolunteers()} disabled={loading}>{loading ? 'جاري التحديث...' : 'تحديث البيانات'}</button>
         </div>
       </div>
     </section>
@@ -363,9 +366,9 @@ export default function AdminPage() {
         <p className="muted" aria-live="polite" style={{ margin: '10px 0 0' }}>عرض {filtered.length} من أصل {volunteers.length} متطوع</p>
         {(query || statusFilter !== 'all') && <button type="button" className="btn secondary" style={{ width: '100%', marginTop: 8 }} onClick={() => { setQuery(''); setStatusFilter('all'); }}>مسح البحث والتصفية</button>}
         {filtered.length === 0 && <div className="empty" role="status">لا يوجد متطوعون مطابقون للبحث أو التصفية.</div>}
-        <button className="btn secondary" onClick={() => { setSelected(emptyVolunteer); document.getElementById("admin-volunteer-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ width: '100%', marginTop: 12 }}>+ بطاقة جديدة</button>
+        <button className="btn secondary" disabled={loading || uploadingImage} onClick={() => { setSelected(emptyVolunteer); document.getElementById("admin-volunteer-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} style={{ width: '100%', marginTop: 12 }}>+ بطاقة جديدة</button>
         <div className="admin-vol-list">
-          {filtered.map(v => <button key={v.slug} className="admin-vol-item" aria-pressed={selected.id ? selected.id === v.id : selected.slug === v.slug} onClick={() => { setSelected({ ...emptyVolunteer, ...v, team_names: v.team_names?.length ? v.team_names : (v.team_name ? [v.team_name] : []) }); document.getElementById("admin-volunteer-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+          {filtered.map(v => <button key={v.slug} className="admin-vol-item" disabled={loading || uploadingImage} aria-pressed={Boolean(selected.id && selected.id === v.id)} onClick={() => { setSelected({ ...emptyVolunteer, ...v, team_names: v.team_names?.length ? v.team_names : (v.team_name ? [v.team_name] : []) }); document.getElementById("admin-volunteer-form")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
             <img src={v.avatar_url || '/avatar.svg'} alt="" />
             <span><strong>{v.full_name}</strong><small>{v.role || 'بدون منصب'} — {v.team_names?.length ? v.team_names.join(' • ') : (v.team_name || v.department)}</small></span>
             <em className={`status-badge ${statusClasses[v.volunteer_status || 'active']}`}>{statusLabels[v.volunteer_status || 'active']}</em>
@@ -375,11 +378,11 @@ export default function AdminPage() {
 
       <form id="admin-volunteer-form" className="card admin-form luxury-form" onSubmit={submit}>
         {status && <p className="success">{status}</p>}{error && <p className="error">{error}</p>}
-        <div className="form-title"><h2>{selected.slug ? 'تعديل بطاقة' : 'إنشاء بطاقة'} المتطوع</h2>{selected.slug && <button type="button" className="danger-btn" onClick={() => remove(selected.slug)}>حذف</button>}</div>
+        <div className="form-title"><h2>{selected.id ? 'تعديل بطاقة' : 'إنشاء بطاقة'} المتطوع</h2>{selected.id && <button type="button" className="danger-btn" disabled={loading || uploadingImage} onClick={() => remove(selected.id!, selected.slug)}>حذف</button>}</div>
         {selected.full_name && <p className="muted" aria-live="polite">البطاقة المحددة: <strong>{selected.full_name}</strong> — {statusLabels[selected.volunteer_status || 'active'] || 'غير محدد'}</p>}
         <div className="form-grid">
           <label className="label">الاسم الكامل<input className="input" name="full_name" required value={selected.full_name} onChange={e => setSelected({...selected, full_name:e.target.value})}/></label>
-          <label className="label">Slug<input className="input" name="slug" required value={selected.slug} onChange={e => setSelected({...selected, slug:e.target.value})}/></label>
+          {selected.id && <p className="muted">رابط البطاقة: <bdi>{selected.slug}</bdi></p>}
           <label className="label">المنصب / المهمة<input className="input" name="role" value={selected.role || ''} onChange={e => setSelected({...selected, role:e.target.value})} placeholder="رئيس مجلس إدارة / منسق / متطوع"/></label>
           <label className="label">الحالة<select className="input" name="volunteer_status" value={selected.volunteer_status || 'active'} onChange={e => setSelected({...selected, volunteer_status:e.target.value})}><option value="active">نشط</option><option value="vacation">إجازة</option><option value="paused">معلّق</option><option value="left">غادر</option><option value="dismissed">تم فصله</option></select></label>
           <label className="label">المستوى التنظيمي<select className="input" name="hierarchy_level" value={selected.hierarchy_level} onChange={e => setSelected({...selected, hierarchy_level:e.target.value})}><option value="board">إدارة</option><option value="coordinator">منسق</option><option value="volunteer">متطوع</option></select></label>
@@ -468,7 +471,7 @@ export default function AdminPage() {
           <p className="muted">«ملاحظات الحالة أو سبب المغادرة» أعلاه داخلية فقط ولا تظهر للزوار.</p>
         </fieldset>
         <label className="featured-check"><input type="checkbox" name="is_featured" value="true" checked={selected.is_featured || false} onChange={e => setSelected({...selected, is_featured:e.target.checked})}/> إظهار كبطاقة بارزة</label>
-        <button className="btn" type="submit" disabled={loading}>{loading ? 'جاري الحفظ...' : 'حفظ البيانات'}</button>
+        <button className="btn" type="submit" disabled={loading || uploadingImage}>{loading ? 'جاري الحفظ...' : 'حفظ البيانات'}</button>
 
       </form>
     </div></section>

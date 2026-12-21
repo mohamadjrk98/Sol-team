@@ -8,19 +8,19 @@ import { normalizeTeamNames } from '@/lib/teams';
 
 type Row = Record<string, any>;
 type Form = {
-  slug: string; full_name: string; role: string; hierarchy_level: string; original_level: string;
+  id: string; slug: string; full_name: string; role: string; hierarchy_level: string; original_level: string;
   team_names: string[]; volunteer_status: string; joined_date: string; joined_year: string; age: string; location: string;
   avatar_url: string; bio: string; motivation: string; skills: string; works: string; achievements: string; certificates: string;
   photo_public: boolean;
 };
 const empty = (): Form => ({
-  slug: '', full_name: '', role: '', hierarchy_level: 'volunteer', original_level: 'volunteer', team_names: [], volunteer_status: 'active',
+  id: '', slug: '', full_name: '', role: '', hierarchy_level: 'volunteer', original_level: 'volunteer', team_names: [], volunteer_status: 'active',
   joined_date: '', joined_year: '', age: '', location: '', avatar_url: '', bio: '', motivation: '',
   skills: '', works: '', achievements: '', certificates: '', photo_public: false
 });
 const lines = (a: unknown) => (Array.isArray(a) ? a.join('\n') : '');
 const fromRow = (r: Row): Form => ({
-  ...empty(), slug: r.slug, full_name: r.full_name || '', role: r.role || '', hierarchy_level: r.hierarchy_level || 'volunteer',
+  ...empty(), id: r.id, slug: r.slug, full_name: r.full_name || '', role: r.role || '', hierarchy_level: r.hierarchy_level || 'volunteer',
   original_level: r.hierarchy_level || 'volunteer',
   team_names: normalizeTeamNames(r.team_names?.length ? r.team_names : (r.team_name ? [r.team_name] : [])), volunteer_status: r.volunteer_status || 'active',
   joined_date: r.joined_date || '', joined_year: r.joined_year ? String(r.joined_year) : '',
@@ -126,7 +126,7 @@ export default function TeamEntry() {
     e.preventDefault(); setBusy(true); setMsg(null);
     try {
       const res = await fetch('/api/team-entry/volunteers', { method: mode === 'create' ? 'POST' : 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-        slug: f.slug, full_name: f.full_name, hierarchy_level: f.hierarchy_level, team_names: f.team_names,
+        id: mode === 'edit' ? f.id : undefined, slug: f.slug, full_name: f.full_name, hierarchy_level: f.hierarchy_level, team_names: f.team_names,
         joined_date: f.joined_date, joined_year: f.joined_year, age: f.age, location: f.location,
         avatar_url: f.avatar_url, bio: f.bio, motivation: f.motivation,
         skills: f.skills.split(/\r?\n/), works: f.works.split(/\r?\n/),
@@ -134,7 +134,7 @@ export default function TeamEntry() {
       }) });
       const json = await res.json().catch(() => ({}));
       if (res.status === 401) { setPhase('login'); return; }
-      if (!res.ok) {
+      if (!res.ok || !json.ok || !json.id) {
         setMsg({ type: 'err', text: json.error || 'تعذر الحفظ.' });
         if (json.field) {
           const el = document.getElementsByName(String(json.field))[0] as HTMLElement | undefined;
@@ -145,9 +145,9 @@ export default function TeamEntry() {
         return;
       }
       setMsg({ type: 'ok', slug: json.published ? json.slug : undefined, text: json.published ? 'تم الحفظ والنشر بنجاح.' : 'تم الحفظ. العضو المفصول يبقى غير منشور.' });
-      setMode('edit'); setF(p => ({ ...p, slug: json.slug, photo_public: Boolean(json.photo_public), role: p.original_level === p.hierarchy_level && p.role ? p.role : (LEVELS[p.hierarchy_level as keyof typeof LEVELS] || LEVELS.volunteer).label, original_level: p.hierarchy_level }));
+      setMode('edit'); setF(p => ({ ...p, id: json.id, slug: json.slug, photo_public: Boolean(json.photo_public), role: p.original_level === p.hierarchy_level && p.role ? p.role : (LEVELS[p.hierarchy_level as keyof typeof LEVELS] || LEVELS.volunteer).label, original_level: p.hierarchy_level }));
       await loadRows();
-    } catch { setMsg({ type: 'err', text: 'انقطع الاتصال أثناء الحفظ. بياناتك ما زالت في النموذج، أعد المحاولة.' }); }
+    } catch { setMsg({ type: 'err', text: 'انقطع الاتصال أثناء الحفظ. بياناتك ما زالت في النموذج، حدّث القائمة للتحقق قبل إعادة الإرسال.' }); }
     finally { setBusy(false); }
   }
 

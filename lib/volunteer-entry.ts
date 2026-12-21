@@ -3,6 +3,7 @@
 // app/volunteers/[slug]/page.tsx, components/MembershipCard).
 import { cleanText, normalizeDigits, parseAge } from './validation';
 import { TEAMS, normalizeTeamNames } from './teams';
+import { volunteerNameSlug } from './volunteer-slug';
 export { TEAMS } from './teams';
 
 export const LEVELS = {
@@ -15,14 +16,7 @@ export type Level = keyof typeof LEVELS;
 export const STATUSES = { active: 'نشط', vacation: 'إجازة', paused: 'معلّق', left: 'غادر', dismissed: 'تم فصله' } as const;
 
 
-export function slugify(input: unknown): string {
-  return String(input ?? '')
-    .trim().toLowerCase()
-    .replace(/[\u064B-\u0652]/g, '')
-    .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-}
+export function slugify(input: unknown): string { return volunteerNameSlug(input); }
 
 export function splitList(v: unknown): string[] {
   const raw = Array.isArray(v) ? v.map(String) : String(v ?? '').split(/[\n،,]/);

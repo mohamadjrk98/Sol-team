@@ -114,3 +114,50 @@ test('membership ID uses the full slug, and the upper join button alone is remov
   assert.doesNotMatch(readFileSync('components/Header.tsx','utf8'), /href="\/join"/);
   assert.ok(existsSync('app/join/page.tsx'));
 });
+
+test('new volunteer names produce complete, unambiguous slugs and punctuation is ignored', async () => {
+  const { volunteerNameSlug, volunteerEditIdentity } = await import('../lib/volunteer-slug.ts');
+  assert.equal(volunteerNameSlug('Ali Example'), 'ali-example');
+  assert.equal(volunteerNameSlug('Amani Example'), 'amani-example');
+  assert.equal(volunteerNameSlug('ميسان سامر الجدي'), 'ميسان-سامر-الجدي');
+  assert.equal(volunteerNameSlug('،،،'), '');
+  assert.equal(volunteerEditIdentity({slug:'a'}), null);
+  const id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  assert.deepEqual(volunteerEditIdentity({id,slug:'a'}),{id,slug:'a'});
+  assert.deepEqual(volunteerEditIdentity({id,slug:'،'}),{id,slug:'،'});
+});
+test('creating duplicate names inserts a second row, without touching the first', async () => {
+  const { insertUniqueVolunteer } = await import('../lib/volunteer-create.ts');
+  const rows = new Map([['a','Legacy record'],['ali-example','Existing Ali']]);
+  const result = await insertUniqueVolunteer('Ali Example', async slug => {
+    if(rows.has(slug)) return {error:{code:'23505'}};
+    rows.set(slug,'New Ali'); return {error:null};
+  },()=> '1234abcd');
+  assert.equal(result.slug,'ali-example-1234abcd');
+  assert.equal(rows.get('a'),'Legacy record');
+  assert.equal(rows.get('ali-example'),'Existing Ali');
+  assert.equal(rows.get(result.slug),'New Ali');
+  assert.equal(rows.size,3);
+  const fail = await insertUniqueVolunteer('Amani Example', async()=>({error:{code:'23505'}}),()=> '1234abcd');
+  assert.equal(fail.conflict,true);
+  assert.equal(fail.slug,null);
+  let attempts=0;
+  const other = await insertUniqueVolunteer('Amani Example', async()=>{attempts++;return{error:{code:'42501'}}});
+  assert.equal(attempts,1);assert.equal(other.conflict,false);
+});
+test('both admin surfaces edit a selected immutable ID and never infer an edit from a typed slug', async () => {
+  const ui=readFileSync('app/admin/page.tsx','utf8');
+  const teamUi=readFileSync('components/TeamEntry.tsx','utf8');
+  const admin=readFileSync('app/api/admin/volunteers/route.ts','utf8');
+  const entry=readFileSync('app/api/team-entry/volunteers/route.ts','utf8');
+  assert.match(ui,/const method = selected.id \? 'PUT' : 'POST'/);
+  assert.doesNotMatch(ui,/volunteers\.some\(v => v\.slug|!selected\.slug\) setSelected|name="slug"/);
+  assert.match(teamUi,/id: mode === 'edit' \? f.id : undefined/);
+  for(const route of [admin,entry]){
+    assert.doesNotMatch(route,/\.upsert\(/);
+    assert.match(route,/volunteerEditIdentity\(body\)/);
+    assert.match(route,/\.update\([^\n]+\.eq\('id',/);
+  }
+  assert.match(admin,/insertUniqueVolunteer\(p.full_name/);
+  assert.match(entry,/\.insert\(payload\).select\('id'\).single\(\)/);
+});
