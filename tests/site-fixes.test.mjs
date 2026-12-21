@@ -205,6 +205,28 @@ test('volunteer export only accepts our own photo bucket and requires an admin s
   assert.ok(route.indexOf('if (!isAdminRequest(req))')<route.indexOf("db.from('volunteers')"));
   assert.match(route,/select\('id,full_name,avatar_url'\)/);
   assert.match(route,/private, no-store/);
+  assert.match(route,/export const fetchCache = 'force-no-store'/);
+  assert.match(route,/cache:'no-store'/);
+  assert.match(route,/'Vercel-CDN-Cache-Control': 'no-store'/);
+  assert.match(route,/generatedAt/);
+  assert.match(readFileSync('app/admin/page.tsx','utf8'),/export-volunteers\?fresh=.*Date.now/);
   assert.match(route,/new Response\(stream/);
   assert.match(readFileSync('app/admin/page.tsx','utf8'),/href="\/api\/admin\/export-volunteers" download/);
+});
+
+test('subsequent archive generation includes a newly added profile image and a fresh generation time', async () => {
+  const { volunteerArchive } = await import('../lib/volunteer-export.ts');
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const row={id:'one',full_name:'Test Member',avatar_url:null};
+  const bytes=Uint8Array.from([255,216,255,1]);
+  const getPhoto=async()=>({bytes,extension:'jpg'});
+  async function exportAt(time) {
+    return unzipSync(new Uint8Array(await new Response(volunteerArchive([row],getPhoto,time)).arrayBuffer()));
+  }
+  const first=await exportAt('2026-12-21T20:00:00Z');
+  assert.equal(first['photos/Test Member.jpg'],undefined);
+  row.avatar_url='image';
+  const second=await exportAt('2026-12-21T20:01:00Z');
+  assert.deepEqual(second['photos/Test Member.jpg'],bytes);
+  assert.match(strFromU8(second['README.txt']),/2026-12-21T20:01:00Z/);
 });

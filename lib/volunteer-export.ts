@@ -50,7 +50,8 @@ function csvCell(value: string) {
 /** Stored ZIP rather than recompressing photos. The stream is paced by the download consumer. */
 export function volunteerArchive(
   rows: readonly ExportVolunteer[],
-  getPhoto: (url: string) => Promise<Photo | null>
+  getPhoto: (url: string) => Promise<Photo | null>,
+  generatedAt = new Date().toISOString()
 ): ReadableStream<Uint8Array> {
   let stopped = false;
   async function* generate(): AsyncGenerator<Uint8Array> {
@@ -98,6 +99,7 @@ export function volunteerArchive(
     const failed=entries.length-copied-without;
     add('README.txt',strToU8([
       'فريق أبناء الأرض — تصدير أسماء وصور المتطوعين',
+      'وقت إنشاء النسخة (UTC): '+generatedAt,
       'عدد الأسماء: '+entries.length,
       'عدد الصور المصدّرة: '+copied,
       'الأعضاء دون صورة: '+without,
