@@ -161,3 +161,50 @@ test('both admin surfaces edit a selected immutable ID and never infer an edit f
   assert.match(admin,/insertUniqueVolunteer\(p.full_name/);
   assert.match(entry,/\.insert\(payload\).select\('id'\).single\(\)/);
 });
+
+test('volunteer ZIP includes all names, preserves Arabic and English filenames, avoids collisions and reports missing files', async () => {
+  const { volunteerArchive, exportFilename, imageExtension } = await import('../lib/volunteer-export.ts');
+  const { unzipSync, strFromU8 } = await import('fflate');
+  const png=Uint8Array.from([137,80,78,71,13,10,26,10,0,1]);
+  const jpeg=new Uint8Array(2000000); jpeg.set([255,216,255]);
+  const rows=[
+    {id:'1',full_name:'ميسان سامر الجدي',avatar_url:'png'},
+    {id:'2',full_name:'Ali Example',avatar_url:'jpg'},
+    {id:'3',full_name:'Ali Example',avatar_url:'jpg'},
+    {id:'4',full_name:'=Untrusted',avatar_url:null},
+    {id:'5',full_name:'../Other',avatar_url:'jpg'},
+    {id:'6',full_name:'Missing',avatar_url:'missing'}
+  ];
+  const archive=volunteerArchive(rows,async url => url==='missing' ? null : url==='png' ? {bytes:png,extension:'png'} : {bytes:jpeg,extension:'jpg'});
+  const data=new Uint8Array(await new Response(archive).arrayBuffer());
+  assert.ok(data.length>4500000,'test archive exceeds a normal Vercel response');
+  const files=unzipSync(data);
+  assert.deepEqual(files['photos/ميسان سامر الجدي.png'],png);
+  assert.deepEqual(files['photos/Ali Example.jpg'],jpeg);
+  assert.deepEqual(files['photos/Ali Example (2).jpg'],jpeg);
+  assert.deepEqual(files['photos/Other.jpg'],jpeg);
+  assert.ok(Object.keys(files).every(k=>!k.includes('../')));
+  const csv=strFromU8(files['volunteers.csv']);
+  assert.ok(csv.includes('ميسان سامر الجدي') && csv.includes("'=Untrusted") && csv.includes('لا توجد صورة') && csv.includes('تعذر تنزيل الصورة'));
+  assert.ok(strFromU8(files['README.txt']).includes('عدد الأسماء: 6'));
+  assert.equal(exportFilename('NUL'),'_NUL');
+  assert.equal(imageExtension(png),'png');
+  assert.equal(imageExtension(jpeg),'jpg');
+  assert.equal(imageExtension(Uint8Array.from([1,2,3])),null);
+});
+
+test('volunteer export only accepts our own photo bucket and requires an admin session', async () => {
+  const { volunteerPhotoPath } = await import('../lib/volunteer-export.ts');
+  const base='https://example.supabase.co';
+  const prefix=base+'/storage/v1/object/public/volunteer-photos/';
+  assert.equal(volunteerPhotoPath(prefix+'alice/a.jpg',base),'alice/a.jpg');
+  assert.equal(volunteerPhotoPath(prefix+'%D8%A7.jpg',base),'ا.jpg');
+  for(const url of ['https://evil.example/storage/v1/object/public/volunteer-photos/a.jpg',prefix+'%2e%2e/secret.jpg',prefix+'a%2f..%2fb',base+'/storage/v1/object/public/private/example.jpg'])
+    assert.equal(volunteerPhotoPath(url,base),null,url);
+  const route=readFileSync('app/api/admin/export-volunteers/route.ts','utf8');
+  assert.ok(route.indexOf('if (!isAdminRequest(req))')<route.indexOf("db.from('volunteers')"));
+  assert.match(route,/select\('id,full_name,avatar_url'\)/);
+  assert.match(route,/private, no-store/);
+  assert.match(route,/new Response\(stream/);
+  assert.match(readFileSync('app/admin/page.tsx','utf8'),/href="\/api\/admin\/export-volunteers" download/);
+});
