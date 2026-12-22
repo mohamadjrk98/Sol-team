@@ -21,6 +21,12 @@ export default function Header({ shortName = 'أبناء الأرض' }: { shortN
 
   useEffect(() => setMenuOpen(false), [pathname]);
   useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+  useEffect(() => {
     if (!adminOpen) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAdminOpen(false); };
     document.addEventListener('keydown', onKey);
@@ -71,7 +77,7 @@ export default function Header({ shortName = 'أبناء الأرض' }: { shortN
 
   const links = [
     ['/', 'الرئيسية'], ['/volunteers', 'المتطوعون'], ['/organization', 'الهيكل التنظيمي'], ['/blog', 'الأعمال والمدونة'],
-    ['/events', 'الفعاليات'], ['/quran', 'القرآن الكريم'], ['/daily-question', 'سؤال اليوم'], ['/gratitude', 'جدار الامتنان'], ['/weather', 'طقس حماة'], ['/projects', 'قيد التنفيذ'], ['/announcements', 'إعلانات الفريق'], ['/impact', 'الإحصائيات'], ['/transparency', 'الشفافية']
+    ['/events', 'الفعاليات'], ['/quran', 'القرآن الكريم'], ['/daily-question', 'سؤال اليوم'], ['/gratitude', 'جدار الامتنان'], ['/weather', 'طقس حماة'], ['/announcements', 'إعلانات الفريق'], ['/impact', 'الإحصائيات']
   ];
 
   return <>
@@ -85,13 +91,13 @@ export default function Header({ shortName = 'أبناء الأرض' }: { shortN
           <Link href="/">{shortName}</Link>
         </div>
 
-        <nav className={`links ${menuOpen ? 'open' : ''}`} aria-label="التنقل الرئيسي">
-          {links.map(([href, label]) => <Link key={href} className={pathname === href ? 'active' : ''} href={href}>{label}</Link>)}
+        <nav id="sol-main-navigation" className={`links ${menuOpen ? 'open' : ''}`} aria-label="التنقل الرئيسي">
+          {links.map(([href, label]) => <Link key={href} className={pathname === href ? 'active' : ''} aria-current={pathname === href ? 'page' : undefined} href={href}>{label}</Link>)}
         </nav>
 
         <div className="nav-actions">
           <ThemeToggle />
-          <button className="mobile-menu-btn" type="button" onClick={() => setMenuOpen(v => !v)} aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} aria-expanded={menuOpen}>
+          <button className="mobile-menu-btn" type="button" onClick={() => setMenuOpen(v => !v)} aria-label={menuOpen ? 'إغلاق القائمة' : 'فتح القائمة'} aria-expanded={menuOpen} aria-controls="sol-main-navigation">
             {menuOpen ? <X size={22}/> : <Menu size={22}/>} 
           </button>
         </div>

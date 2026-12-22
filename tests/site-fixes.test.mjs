@@ -209,9 +209,9 @@ test('volunteer export only accepts our own photo bucket and requires an admin s
   assert.match(route,/cache:'no-store'/);
   assert.match(route,/'Vercel-CDN-Cache-Control': 'no-store'/);
   assert.match(route,/generatedAt/);
-  assert.match(readFileSync('app/admin/page.tsx','utf8'),/export-volunteers\?fresh=.*Date.now/);
+  assert.doesNotMatch(readFileSync('app/admin/page.tsx','utf8'),/export-volunteers/);
   assert.match(route,/new Response\(stream/);
-  assert.match(readFileSync('app/admin/page.tsx','utf8'),/href="\/api\/admin\/export-volunteers" download/);
+  assert.doesNotMatch(readFileSync('app/admin/page.tsx','utf8'),/تنزيل أسماء وصور المتطوعين/);
 });
 
 test('subsequent archive generation includes a newly added profile image and a fresh generation time', async () => {
@@ -229,4 +229,44 @@ test('subsequent archive generation includes a newly added profile image and a f
   const second=await exportAt('2026-12-21T20:01:00Z');
   assert.deepEqual(second['photos/Test Member.jpg'],bytes);
   assert.match(strFromU8(second['README.txt']),/2026-12-21T20:01:00Z/);
+});
+
+test('compact header preserves three-tap entry, hides two links only from navigation, and supports compact laptop menu', () => {
+  const header=readFileSync('components/Header.tsx','utf8');
+  const css=readFileSync('app/review-refinements.css','utf8');
+  const original=readFileSync('app/globals.css','utf8');
+  assert.doesNotMatch(header,/\['\/(?:projects|transparency)'/);
+  assert.ok(existsSync('app/projects/page.tsx') && existsSync('app/transparency/page.tsx'));
+  assert.match(header,/aria-controls="sol-main-navigation"/);
+  assert.match(header,/aria-expanded=\{menuOpen\}/);
+  assert.match(css,/@media \(max-width: 1279px\)/);
+  assert.match(css,/100dvh - var\(--sol-site-header-height\)/);
+  assert.doesNotMatch(original,/translateY\(-4px\);\s*\}\s*\}\s*\/\* \.sol-v4-journey/);
+  assert.match(css,/object-position: center; margin: 0; padding: 0; transform: none !important/);
+});
+test('quote has an accessible compact touch target and the card headers are not affected by page printing', () => {
+  const quote=readFileSync('components/SolQuoteGift.tsx','utf8');
+  const card=readFileSync('components/MembershipCard.tsx','utf8');
+  const css=readFileSync('app/review-refinements.css','utf8');
+  assert.match(quote,/aria-label="أهدني اقتباسًا"/);
+  assert.match(quote,/Sparkles size=\{19\}/);
+  assert.match(css,/\.sol-quote-trigger \{ width: 44px; height: 44px;/);
+  assert.doesNotMatch(card,/<(?:header|footer) className="sol-id-/);
+  assert.match(card,/format: \[85, 135\]/);
+  assert.match(css,/grid-template-rows: auto minmax\(0, 1fr\) auto !important/);
+  assert.match(css,/color: #f5d780 !important/);
+});
+test('Sham Cash support renders the exact supplied asset and copy-only account instructions', async () => {
+  const crypto=await import('node:crypto');
+  const image=readFileSync('public/sham-cash-donation.webp');
+  assert.equal(crypto.createHash('sha256').update(image).digest('hex'),'939c7f497b5d3085b0e99ab4dd7d38f252da4babff2d2d080225d554924f16c6');
+  const support=readFileSync('components/DonationSupport.tsx','utf8');
+  assert.match(support,/c8f354fe1fcddae09308546154bdfcc8/);
+  assert.match(support,/علي حسين الديوب/);
+  assert.match(support,/navigator\.clipboard\.writeText\(account\)/);
+  assert.match(support,/readOnly value=\{account\}/);
+  assert.doesNotMatch(support,/\bfetch\(|<form|type="submit"/);
+  const home=readFileSync('app/page.tsx','utf8');
+  assert.ok(home.indexOf('<DonationSupport/>')>home.indexOf('final-cta'));
+  assert.match(readFileSync('components/Footer.tsx','utf8'),/href="\/#support"/);
 });

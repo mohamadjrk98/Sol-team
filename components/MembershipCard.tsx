@@ -110,14 +110,14 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
       <div className="sol-id-content sol-premium-id-front">
         <span className="sol-initials-watermark" aria-hidden="true" dir="rtl">{initials}</span>
         <div className="sol-id-glow" aria-hidden="true" />
-        <header className="sol-id-header">
+        <div className="sol-id-header">
           <Image src="/logo.png" width={62} height={62} alt="شعار الفريق" />
           <div>
             <strong>فريق أبناء الأرض التطوعي</strong>
             <small>أمل ينمو وأثر يبقى</small>
             <span>VOLUNTEER IDENTITY</span>
           </div>
-        </header>
+        </div>
 
         <div className="sol-id-center"><span className="sol-premium-id-label">بطاقة متطوع رسمية</span>
           <div className="sol-id-avatar-frame">
@@ -133,10 +133,10 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
           <p className="sol-id-team">{teams}</p>
         </div>
 
-        <footer className="sol-id-bottom">
+        <div className="sol-id-bottom">
           <span>OFFICIAL VOLUNTEER CARD</span>
           <strong className={`sol-member-id sol-member-id-${idSize}`} dir="ltr">{memberId}</strong>
-        </footer>
+        </div>
       </div>
     );
   }
@@ -146,11 +146,11 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
       <div className="sol-id-content sol-id-back-content sol-premium-id-back">
         <div className="sol-id-glow" aria-hidden="true" />
 
-        <header className="sol-id-back-header">
+        <div className="sol-id-back-header">
           <Image src="/logo.png" width={55} height={55} alt="شعار الفريق" />
           <strong>الهوية التطوعية الرقمية</strong>
           <span>DIGITAL MEMBERSHIP</span>
-        </header>
+        </div>
 
         <div className="sol-id-details">
           <div>
@@ -189,9 +189,9 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
           <p>امسح الرمز لعرض الملف التعريفي للمتطوع</p>
         </div>
 
-        <footer className="sol-id-back-footer">
+        <div className="sol-id-back-footer">
           SOL TEAM • OFFICIAL IDENTITY
-        </footer>
+        </div>
       </div>
     );
   }
@@ -235,11 +235,11 @@ export default function MembershipCard({ volunteer, url }: { volunteer: MemberCa
 
       <div className="sol-3d-scene no-print">
         <div className={`sol-3d-card ${flipped ? 'is-flipped' : ''}`}>
-          <div className="sol-3d-face sol-3d-front">
+          <div className="sol-3d-face sol-3d-front" aria-hidden={flipped}>
             <CardFront />
           </div>
 
-          <div className="sol-3d-face sol-3d-back">
+          <div className="sol-3d-face sol-3d-back" aria-hidden={!flipped}>
             <CardBack />
           </div>
         </div>

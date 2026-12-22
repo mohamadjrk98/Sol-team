@@ -1,4 +1,5 @@
 import GratitudeWall from '@/components/GratitudeWall';
+import DonationSupport from '@/components/DonationSupport';
 import DailyQuestion from '@/components/DailyQuestion';
 import SolAnimatedStats from '@/components/SolAnimatedStats';
 import HamaWeather from '@/components/HamaWeather';
@@ -53,5 +54,6 @@ export default async function HomePage(){
   {featured.length>0&&<section className="section"><div className="container"><div className="section-head"><div><span className="section-kicker">وجوه تصنع الأثر</span><h2>متطوعون بارزون</h2><p className="muted">نماذج من أعضاء الفريق، ويمكن تحديثهم بالكامل من لوحة الإدارة.</p></div><Link className="btn secondary" href="/volunteers">عرض الجميع</Link></div><div className="grid">{featured.map(v=><VolunteerCard key={v.slug} volunteer={v}/>)}</div></div></section>}
 
   <section className="section final-cta"><div className="container final-cta-card"><div><span className="section-kicker">لديك وقت أو مهارة؟</span><h2>حوّلها إلى أثر يبقى</h2><p>{settings.join_intro}</p></div><Link className="btn yellow" href="/join">أرسل طلب الانضمام <ArrowLeft size={18}/></Link></div></section>
+  <DonationSupport/>
  </main>
 }

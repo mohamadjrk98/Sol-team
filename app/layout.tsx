@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './review-refinements.css';
 import Header from '@/components/Header';
 import SolMobileNav from '@/components/SolMobileNav';
 import Footer from '@/components/Footer';
@@ -10,6 +11,7 @@ import SiteChrome from '@/components/SiteChrome';
 import { getSiteSettings } from '@/lib/supabase';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://sol-team1.vercel.app"),
   title: { default: 'فريق أبناء الأرض التطوعي', template: '%s | أبناء الأرض' },
   description: 'منصة فريق أبناء الأرض التطوعي للتعريف بالمبادرات والمتطوعين والأثر المجتمعي واستقبال طلبات الانضمام.',
   manifest: '/manifest.json',
