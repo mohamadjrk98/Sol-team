@@ -237,3 +237,9 @@ html.dark .sol-support-account input { background: #10271f; color: #fff; border-
   .sol-id-export-face .sol-id-qr svg { width: 83px; height: 83px; }
   .sol-id-export-face:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* Large group photograph: preserve every person and put its caption below the image. */
+.sol-v8-main .home-hero .team-photo.full-group-photo { transform: none; background: #123f32; }
+.sol-v8-main .home-hero .team-photo.full-group-photo::before { display: none; }
+.sol-v8-main .home-hero .team-photo.full-group-photo img { width: 100%; height: auto !important; aspect-ratio: 1536 / 865; object-fit: contain; display: block; }
+.sol-v8-main .home-hero .team-photo.full-group-photo .photo-caption { position: static; margin: 10px; padding: 12px 14px; border-radius: 14px; max-width: none; }

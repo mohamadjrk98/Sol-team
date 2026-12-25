@@ -21,9 +21,14 @@ export async function getHomeBanners():Promise<HomeBanner[]>{
 }
 
 // Dedicated homepage hero image, stored in the existing banner table.
+export const DEFAULT_HOME_HERO_IMAGE = '/team-photo-2026.webp';
+// Retire only the previous homepage photo, preserve any future admin selection.
+export function resolveHomeHeroImage(url?: string | null): string {
+ return !url || url === '/team-banner.jpg' || url === 'https://eidnhzdggvocspaggmmy.supabase.co/storage/v1/object/public/volunteer-photos/homepage-hero/1797873306439-eb5b7efb-6cb6-4176-9d8e-b0a88d233d27.webp' ? DEFAULT_HOME_HERO_IMAGE : url;
+}
 export async function getHomeHeroImage():Promise<string>{
- if(!supabase)return '/team-banner.jpg';
+ if(!supabase)return DEFAULT_HOME_HERO_IMAGE;
  const {data,error}=await supabase.from('home_banners').select('image_url').eq('title','__SOL_HOME_HERO_IMAGE__').eq('is_active',true).limit(1).maybeSingle();
- if(error||!data?.image_url)return '/team-banner.jpg';
- return data.image_url;
+ if(error)return DEFAULT_HOME_HERO_IMAGE;
+ return resolveHomeHeroImage(data?.image_url);
 }

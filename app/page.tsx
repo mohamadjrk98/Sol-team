@@ -6,7 +6,7 @@ import HamaWeather from '@/components/HamaWeather';
 import SolFieldGallery from '@/components/SolFieldGallery';
 import Image from 'next/image';
 import HomeBannerCarousel from '@/components/HomeBannerCarousel';
-import { getHomeBanners, getHomeHeroImage } from '@/lib/banners';
+import { DEFAULT_HOME_HERO_IMAGE, getHomeBanners, getHomeHeroImage } from '@/lib/banners';
 import Link from 'next/link';
 import { ArrowLeft, BarChart3, CalendarDays, CheckCircle2, HeartHandshake, Leaf, Network, Newspaper, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import VolunteerCard from '@/components/VolunteerCard';
@@ -23,7 +23,7 @@ export default async function HomePage(){
   <section className="hero home-hero"><div className="container hero-grid"><div className="hero-copy"><span className="eyebrow"><Sparkles size={15}/> تأسس بتاريخ {settings.founded_at}</span><h1>{settings.team_name}</h1><p className="slogan">{settings.slogan}</p><p className="lead">{settings.description}</p><div className="hero-actions">
 <Link className="btn yellow" href="/join">انضم إلى الفريق <ArrowLeft size={18}/></Link>
 <Link className="btn secondary" href="/blog">استكشف أعمالنا</Link>
-</div><div className="hero-trust" aria-label="مميزات الانضمام"><span><CheckCircle2/> بدون حساب للتطوع</span><span><ShieldCheck/> إدارة منظمة للطلبات</span><span><HeartHandshake/> أثر موثق وشفاف</span></div></div><div className="team-photo premium-photo"><Image src={heroImage} alt={`صورة ${settings.team_name}`} width={760} height={520} priority unoptimized={heroImage.startsWith("https://")}/><div className="photo-caption"><strong>{settings.slogan}</strong><span>{settings.location}</span></div></div></div></section>
+</div><div className="hero-trust" aria-label="مميزات الانضمام"><span><CheckCircle2/> بدون حساب للتطوع</span><span><ShieldCheck/> إدارة منظمة للطلبات</span><span><HeartHandshake/> أثر موثق وشفاف</span></div></div><div className={`team-photo premium-photo${heroImage === DEFAULT_HOME_HERO_IMAGE ? " full-group-photo" : ""}`}><Image src={heroImage} alt={`صورة ${settings.team_name}`} width={heroImage === DEFAULT_HOME_HERO_IMAGE ? 1536 : 760} height={heroImage === DEFAULT_HOME_HERO_IMAGE ? 865 : 520} priority unoptimized={heroImage.startsWith("https://") || heroImage === DEFAULT_HOME_HERO_IMAGE}/><div className="photo-caption"><strong>{settings.slogan}</strong><span>{settings.location}</span></div></div></div></section>
 
   <HomeBannerCarousel items={banners}/>
   <section className="section"><div className="container"><GratitudeWall compact/></div></section>
