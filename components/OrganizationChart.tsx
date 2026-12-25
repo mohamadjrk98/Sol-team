@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { Volunteer } from '@/lib/types';
 import { TEAMS, normalizeTeamNames } from '@/lib/teams';
+import { groupBoardMembers } from '@/lib/organization-hierarchy';
 
 type Props = {
   volunteers: Volunteer[];
@@ -130,6 +131,7 @@ export default function OrganizationChart({ volunteers, adminMode = false }: Pro
     ].join(' ').toLocaleLowerCase().includes(search);
 
   const visibleBoard = board.filter(matches);
+  const boardTiers = groupBoardMembers(visibleBoard);
   const visibleCoordinators = coordinators.filter(matches);
 
   const visibleTeams = teams
@@ -227,9 +229,16 @@ export default function OrganizationChart({ volunteers, adminMode = false }: Pro
             <ChevronDown className={boardOpen ? 'sol-org-rotated' : ''} size={20}/>
           </button>
           {(boardOpen || search) && (
-            <div className="sol-org-people sol-org-board-people">
-              {visibleBoard.map(person => (
-                <PersonCard key={person.id || person.slug} person={person} variant="leader" adminMode={adminMode}/>
+            <div className="sol-org-board-layout">
+              {boardTiers.map(tier => (
+                <section key={tier.id} className={`sol-org-board-tier sol-org-board-tier--${tier.id}`} aria-label={tier.label}>
+                  {tier.heading && <h3 className="sol-org-board-tier-heading">{tier.label}</h3>}
+                  <div className="sol-org-people sol-org-board-tier-grid">
+                    {tier.members.map(person => (
+                      <PersonCard key={person.id || person.slug} person={person} variant="leader" adminMode={adminMode}/>
+                    ))}
+                  </div>
+                </section>
               ))}
               {visibleBoard.length === 0 && <p className="sol-org-empty">لا يوجد أعضاء مطابقون.</p>}
             </div>

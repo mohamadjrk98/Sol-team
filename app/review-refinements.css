@@ -243,3 +243,27 @@ html.dark .sol-support-account input { background: #10271f; color: #fff; border-
 .sol-v8-main .home-hero .team-photo.full-group-photo::before { display: none; }
 .sol-v8-main .home-hero .team-photo.full-group-photo img { width: 100%; height: auto !important; aspect-ratio: 1536 / 865; object-fit: contain; display: block; }
 .sol-v8-main .home-hero .team-photo.full-group-photo .photo-caption { position: static; margin: 10px; padding: 12px 14px; border-radius: 14px; max-width: none; }
+
+/* The board's visual precedence follows actual role titles, not legacy display ranks.
+   Grouping makes the order clear without inventing reporting relationships. */
+.sol-org-board-layout { width:min(100%,920px); display:grid; gap:18px; margin:0 auto; text-align:right; }
+.sol-org-board-tier { min-width:0; display:grid; gap:9px; }
+.sol-org-board-tier-heading { margin:0; text-align:center; font-size:15px; line-height:1.5; color:var(--green); }
+.sol-org-board-tier .sol-org-board-tier-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:12px; }
+.sol-org-board-tier--chair,.sol-org-board-tier--deputy,.sol-org-board-tier--coordination { width:min(100%,475px); justify-self:center; }
+.sol-org-board-tier--chair .sol-org-person,.sol-org-board-tier--deputy .sol-org-person { min-height:90px; padding:16px; border:1px solid #c6a25b; }
+.sol-org-board-tier--chair .sol-org-person { background:linear-gradient(135deg,#054537,#0b6a51); color:#fff; border:2px solid #dcb65c; box-shadow:0 10px 28px #063d3028; }
+.sol-org-board-tier--chair .sol-org-person img { width:70px; height:70px; border-color:#f0d58a; }
+.sol-org-board-tier--chair .sol-org-person-arrow { color:#f0d58a; }
+.sol-org-board-tier--chair .sol-org-person-info strong { font-size:18px; line-height:1.35; }
+.sol-org-board-tier--chair .sol-org-person-info small { color:#ffdfa0; opacity:1; font-size:14px; font-weight:800; }
+.sol-org-board-tier--deputy .sol-org-person-info strong { font-size:16px; }
+.sol-org-board-layout .sol-org-person-info small { white-space:normal; overflow-wrap:anywhere; line-height:1.5; }
+.sol-org-board-tier--governance,.sol-org-board-tier--operations,.sol-org-board-tier--other { border-top:1px solid var(--line); padding-top:12px; }
+html.dark .sol-org-board-tier-heading { color:#d8f4e3; }
+@media(max-width:620px) {
+  .sol-org-board-layout { gap:14px; }
+  .sol-org-board-tier .sol-org-board-tier-grid { grid-template-columns:minmax(0,1fr); }
+  .sol-org-board-tier--chair .sol-org-person,.sol-org-board-tier--deputy .sol-org-person { padding:13px; min-height:82px; }
+  .sol-org-board-tier--chair .sol-org-person img { width:62px; height:62px; }
+}
